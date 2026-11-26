@@ -194,7 +194,7 @@ Revisado el 2026-11-25. Orden sugerido: primero lo que impide usarla con persona
 - ⬜ **Revisión a mano** de lo nuevo de las fases 3 y 4 como docente y como alumno: rúbricas y cuestionarios (con los avisos y confirmaciones del 2026-11-25), condiciones, pesos, Seguimiento, Reutilizar clase, búsqueda y app instalable. También los permisos del administrador, la revisión del repositorio, las descargas con nombre original, «Liberar espacio» en Periodos y la página de Errores con «Reportar un problema».
 - ⬜ **Instalar en el servidor Debian** (4 GB): Docker Compose con Nginx (`npm run docker:build` y `npm run docker:up`), migraciones con `prisma migrate deploy`, HTTPS con `COOKIE_SECURE=true` y `CORS_ORIGINS` del dominio real.
 - ⬜ **Swap** de 4 GB en el servidor, antes de compilar: pasos en el README («Servidor Debian: swap»).
-- ⬜ **Respaldos automáticos** de la base de datos y de `storage/` a otro disco, y probar una restauración.
+- ⬜ **Respaldos automáticos** de la base de datos y de `storage/` a otro disco, y probar una restauración. Necesarios antes de usar «Liberar espacio» con datos reales. Propuesta: script con cron (`mysqldump` + copia de `storage/`).
 - ⬜ **Probar desde otra computadora y desde un celular**, incluida la instalación como app (Android e iPhone).
 
 ### 2. Datos y contenido
