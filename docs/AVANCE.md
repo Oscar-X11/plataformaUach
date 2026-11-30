@@ -1,6 +1,6 @@
 # Avance del proyecto — Plataforma UACH
 
-> Última actualización: 2026-11-25
+> Última actualización: 2026-11-29
 >
 > Leyenda: ✅ Hecho · 🔄 En proceso · ⬜ Pendiente · ❓ Por decidir
 >
@@ -16,9 +16,9 @@
 | Fase 1 | MVP tipo Classroom (cursos, tareas, calificaciones) | ✅ Completa y probada con la base de datos real |
 | Fase 2 | Valor institucional (calendario, repositorio, administración) | ✅ Completa y probada con la base de datos real |
 | Fase 3 | Evaluación y seguimiento tipo Moodle (cuestionarios, rúbricas, libro de calificaciones, progreso…) | ✅ Completa y probada (2026-11-23) |
-| Fase 4 | Herramientas complementarias (reutilizar cursos, seguimiento, búsqueda, PWA…) | 🔄 Lo principal listo: reutilizar clase, seguimiento, búsqueda, app instalable, ayuda y privacidad |
+| Fase 4 | Herramientas complementarias (reutilizar cursos, seguimiento, búsqueda, PWA…) | ✅ Completa: reutilizar clase, seguimiento, búsqueda, app instalable, ayuda y privacidad. Lo que queda es opcional |
 
-**Siguiente paso:** revisar a mano lo nuevo de las fases 3 y 4 e instalar en el servidor Debian. Todo lo pendiente está en [Lo que falta](#lo-que-falta).
+**Siguiente paso:** revisar a mano lo nuevo de las fases 3 y 4 e instalar en el servidor Debian con los respaldos programados. Todo lo pendiente está en [Lo que falta](#lo-que-falta).
 
 ### Estado del entorno
 
@@ -27,7 +27,7 @@
 | Base de datos MySQL | ✅ Local en Docker (puerto 3307), las 12 migraciones aplicadas (la última, `20261126120000_archivos_borrados_reportes_error`). Probada de punta a punta el 2026-11-25. |
 | Backend simulado (`npm run dev:demo`) | ✅ Permite recorrer las fases 1 y 2 sin base de datos. No incluye cuestionarios ni lo de las fases 3 y 4. |
 | Pruebas del backend | ✅ 123 unitarias y 30 e2e contra una base de pruebas aparte (cuentas, sesiones, clases, tareas, rúbricas, condiciones, cuestionarios, calificaciones, progreso, reutilizar, bitácora, búsqueda, permisos del administrador, validaciones del docente, revisión del repositorio, descargas con nombre original, liberar espacio de periodos y reportes de errores). |
-| Despliegue (Docker / servidor) | 🔄 Compose ajustado a un servidor de 4 GB (límites de memoria, MySQL afinado). Swap documentada en el README; `npm run docker:build` compila las imágenes de una en una y `npm run docker:up` arranca sin recompilar. Falta instalarlo en el servidor Debian. |
+| Despliegue (Docker / servidor) | 🔄 Compose ajustado a un servidor de 4 GB (límites de memoria, MySQL afinado). Swap documentada en el README; `npm run docker:build` compila las imágenes de una en una y `npm run docker:up` arranca sin recompilar. Scripts de respaldo y restauración listos y probados (`scripts/respaldo.sh`, `scripts/restaurar.sh`). Falta instalarlo en el servidor Debian y programar los respaldos. |
 
 ---
 
@@ -89,10 +89,10 @@
 - ✅ Layouts por grupo: `(auth)`, `(cuenta)`, `(dashboard)`, `(admin)`.
 - ✅ Protección de rutas por rol (`middleware.ts`) y navegación según el rol.
 - ✅ Cliente HTTP y validación de sesión del lado del servidor (`serverApi`).
-- ✅ Ventanas funcionales: inicio de sesión, registro, recuperar contraseña (instrucciones) y cambiar contraseña.
+- ✅ Ventanas funcionales: inicio de sesión, primer acceso (`/registro`; desde el 2026-11-23 solo explica cómo entrar, no hay registro abierto), recuperar contraseña (instrucciones) y cambiar contraseña.
 - ✅ Sistema visual documentado (`frontend/DESIGN.md`) y contexto de producto (`frontend/PRODUCT.md`).
 - ✅ Páginas de error: 404, error inesperado y acceso denegado.
-- ✅ Páginas restantes creadas con aviso "módulo pendiente".
+- ✅ Páginas restantes creadas con aviso "módulo pendiente". Hoy todas tienen su función; el componente `ModulePending` quedó sin uso.
 
 ---
 
@@ -155,7 +155,9 @@ Lo que más usan docentes y alumnos en Moodle. Todo lo que se decidió implement
 | 11 | ✅ **Bitácora de actividad** | Hecho: inicios de sesión, cuentas, importaciones, clases, entregas, calificaciones, publicaciones, material, pesos y periodos. Página en administración (filtros y búsqueda) y por clase en «Seguimiento». | Se purgan solos los registros de más de 180 días. |
 | — | ✅ **Errores y reportes de problemas** | Hecho: Administración › Errores. Errores 500 del backend y pantallas que fallan (error.tsx) se registran solos, agrupados con su número de veces; «Reportar un problema» en el menú de la cuenta de docentes y alumnos. Aviso a los administradores y al autor del reporte cuando se atiende. | Como mucho un aviso automático cada 10 min; se purgan a los 90 días. |
 
-## Fase 4 — Actividades y herramientas complementarias de Moodle 🔄
+## Fase 4 — Actividades y herramientas complementarias de Moodle ✅
+
+Todo lo que se decidió implementar está hecho. Lo marcado «Pendiente» en la tabla es opcional y está en [Funciones opcionales](#4-funciones-opcionales-solo-si-se-necesitan).
 
 | Grupo | Funcionalidades |
 | --- | --- |
@@ -180,7 +182,8 @@ Las que siguen abiertas también están en [Lo que falta](#lo-que-falta).
 - ✅ Sesión deslizante: la cookie se renueva sola mientras el usuario está activo (cada token dura 8 h; límite absoluto `SESSION_MAX_DAYS`, 14 días). Respeta la revocación por `sessionVersion`.
 - ✅ Invalidar las sesiones abiertas al desactivar una cuenta o restablecer o cambiar su contraseña (`sessionVersion`).
 - ✅ Subidas escritas a disco (no a RAM) y pantallas de carga al cambiar de pestaña.
-- 🔄 Swap documentada en el README (falta aplicarla en el servidor). ⬜ Respaldos automáticos en el servidor Debian.
+- 🔄 Swap documentada en el README (falta aplicarla en el servidor).
+- 🔄 Respaldos automáticos: `scripts/respaldo.sh` (base con `mysqldump` + copia de `storage/` con enlaces duros, 14 diarios y 12 mensuales, se niega a respaldar en el mismo disco) y `scripts/restaurar.sh` (`--probar` sin tocar la plataforma, o restauración real con respaldo previo). Probados el 2026-11-29 en Linux contra la base local y un MySQL desechable. Falta programarlos con cron en el servidor.
 - ✅ Validaciones para evitar errores del docente: tareas sin entrega en el pasado ni apertura posterior a la entrega; con el periodo cerrado no se crean actividades ni se cambian rúbricas, puntos o pesos; confirmación al cambiar pesos.
 - ✅ Pruebas automatizadas: 123 unitarias y 30 e2e contra una base de pruebas aparte (`npm --workspace=backend run test:e2e`).
 
@@ -188,13 +191,13 @@ Las que siguen abiertas también están en [Lo que falta](#lo-que-falta).
 
 ## Lo que falta
 
-Revisado el 2026-11-25. Orden sugerido: primero lo que impide usarla con personas reales.
+Revisado el 2026-11-29. Orden sugerido: primero lo que impide usarla con personas reales.
 
 ### 1. Antes de usarla con personas reales
 - ⬜ **Revisión a mano** de lo nuevo de las fases 3 y 4 como docente y como alumno: rúbricas y cuestionarios (con los avisos y confirmaciones del 2026-11-25), condiciones, pesos, Seguimiento, Reutilizar clase, búsqueda y app instalable. También los permisos del administrador, la revisión del repositorio, las descargas con nombre original, «Liberar espacio» en Periodos y la página de Errores con «Reportar un problema».
 - ⬜ **Instalar en el servidor Debian** (4 GB): Docker Compose con Nginx (`npm run docker:build` y `npm run docker:up`), migraciones con `prisma migrate deploy`, HTTPS con `COOKIE_SECURE=true` y `CORS_ORIGINS` del dominio real.
 - ⬜ **Swap** de 4 GB en el servidor, antes de compilar: pasos en el README («Servidor Debian: swap»).
-- ⬜ **Respaldos automáticos** de la base de datos y de `storage/` a otro disco, y probar una restauración. Necesarios antes de usar «Liberar espacio» con datos reales. Propuesta: script con cron (`mysqldump` + copia de `storage/`).
+- 🔄 **Respaldos automáticos:** los scripts ya están (`scripts/respaldo.sh` y `scripts/restaurar.sh`, pasos en el README, «Servidor Debian: respaldos automáticos»). Falta en el servidor: montar el disco de respaldos, programar el cron y correr `restaurar.sh --probar`. Necesarios antes de usar «Liberar espacio» con datos reales.
 - ⬜ **Probar desde otra computadora y desde un celular**, incluida la instalación como app (Android e iPhone).
 
 ### 2. Datos y contenido
@@ -210,6 +213,7 @@ Revisado el 2026-11-25. Orden sugerido: primero lo que impide usarla con persona
 - ⬜ Aviso a los alumnos cuando se abre una tarea con «Visible desde» futura (hoy no se avisa: no hay tareas programadas en el servidor).
 - ⬜ Optimizar Reportes con muchas clases: el riesgo se calcula clase por clase (`ProgressService.studentRows`); agregarlo en SQL si la página se vuelve lenta.
 - ⬜ Revisar las rúbricas creadas antes del 2026-11-25: si alguna tiene niveles con el mismo puntaje, habrá que corregirla al editarla.
+- ⬜ Borrar el componente `ModulePending` (ya no lo usa ninguna página).
 - ⬜ Agregar a `npm run dev:demo` (backend simulado) los cuestionarios y lo de las fases 3 y 4, si se quiere seguir usando para demostraciones.
 
 ### 4. Funciones opcionales (solo si se necesitan)

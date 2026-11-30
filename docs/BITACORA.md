@@ -8,6 +8,33 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 
 ---
 
+## 2026-11-29
+
+### Qué se hizo
+- **Revisión del estado del proyecto:** `AVANCE.md` estaba al día con el último commit (`945767f`). Se verificó contra el código: 12 migraciones, 123 pruebas unitarias (pasan), 30 e2e en el código, frontend y backend compilan sin errores de tipos, sin TODO ni FIXME.
+- **Respaldos automáticos** (`scripts/respaldo.sh`, sin commit):
+  - Base: `mysqldump --single-transaction --quick` dentro del contenedor (la contraseña no sale de él), comprimido con gzip; se comprueba que el volcado esté completo (`-- Dump completed`) y se guarda su sha256 en `INFO.txt`.
+  - Archivos: `rsync --link-dest` contra el respaldo anterior; lo que no cambió son enlaces duros y no ocupa espacio extra.
+  - Rotación: últimos 14 diarios + el primero de cada mes durante 12 meses (`CONSERVAR_DIAS`, `CONSERVAR_MESES`).
+  - Se niega a respaldar en el mismo disco que `storage/` (`PERMITIR_MISMO_DISCO=1` solo para pruebas), evita dos respaldos a la vez (`flock`) y corre con prioridad baja (`nice`, `ionice`) para el servidor de 4 GB. Deja `ULTIMO_OK` con la fecha del último respaldo correcto.
+- **Restauración** (`scripts/restaurar.sh`, sin commit):
+  - `--probar`: carga el volcado en `<base>_prueba_restauracion`, compara tablas, usuarios, cursos, entregas y la última migración con la base actual, lee todos los archivos y borra la base de prueba.
+  - Restauración real: pide escribir `RESTAURAR`, respalda antes el estado actual (sin rotación, para no borrar el respaldo que se usa), detiene backend y frontend, reemplaza base y `storage/` y los arranca. Si falla a medias, los deja detenidos. `--solo-base` y `--solo-archivos`.
+- Pruebas en un contenedor Linux: dos respaldos seguidos (enlaces duros comprobados), `--probar` contra la base local (27 tablas, 564 usuarios), rotación con fechas simuladas, rechazo del mismo disco, y restauración real en un MySQL desechable (base, archivos, borrado de lo que sobra y permisos del usuario de la app). La base de desarrollo y `storage/` no se tocaron.
+- README: sección «Servidor Debian: respaldos automáticos» (cron, probar y restaurar), scripts nuevos en la tabla y número de pruebas corregido (123 unitarias y 30 e2e; decía 110 y 23).
+- `AVANCE.md` corregido: Fase 4 marcada como completa (lo que queda es opcional), «registro» ahora es «primer acceso», `ModulePending` sin uso, respaldos en 🔄 (faltan cron y disco en el servidor).
+
+### Importante
+- Los respaldos guardan hashes de contraseñas y datos de alumnos: la carpeta se crea con permisos `700`/`600`. El disco de respaldos debe estar en el servidor o en un lugar igual de protegido.
+- Hacer `restaurar.sh --probar` al instalar y luego una vez al mes.
+
+### Pendiente
+- Commit de los scripts y la documentación.
+- En el servidor: montar el disco de respaldos, `apt install rsync`, programar el cron y correr `--probar`.
+- El resto sigue igual que el 2026-11-25 (prueba a mano, instalación, datos reales).
+
+---
+
 ## 2026-11-25
 
 ### Qué se hizo

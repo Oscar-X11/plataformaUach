@@ -244,6 +244,44 @@ free -h           # la fila «Swap» muestra 4.0Gi
 - `npm run docker:build` compila las imágenes de una en una (primero el backend, luego el frontend) para no juntar los dos builds. `npm run docker:up` solo arranca los servicios, sin recompilar. Tras cada actualización del código: `docker:build` y luego `docker:up`.
 - Ya en marcha, revisa el consumo con `docker stats` y `free -h`. Si la swap se usa de forma constante con la plataforma funcionando (no solo al compilar), falta RAM o algún servicio necesita revisión.
 
+### Servidor Debian: respaldos automáticos
+
+`scripts/respaldo.sh` guarda cada noche la base de datos (`mysqldump` comprimido, sin detener la plataforma) y una copia de `storage/`. Los archivos que no cambiaron desde el respaldo anterior se guardan como enlaces duros, así que cada respaldo diario ocupa solo lo nuevo. Conserva los últimos 14 respaldos diarios y el primero de cada mes durante 12 meses. Lo que se borra con «Liberar espacio» en Periodos sigue en los respaldos mensuales hasta un año.
+
+**El destino debe estar en otro disco** (el script se niega a respaldar en el mismo disco que `storage/`). Una vez, como `root`:
+
+```bash
+apt install rsync
+mkdir -p /mnt/respaldos/uach        # punto de montaje del disco de respaldos
+# Probar a mano (toma segundos con pocos datos):
+RESPALDOS_DIR=/mnt/respaldos/uach bash /ruta/Plataforma_UACH/scripts/respaldo.sh
+```
+
+Programarlo con `crontab -e` (todos los días a las 3:00, con su registro):
+
+```cron
+0 3 * * * RESPALDOS_DIR=/mnt/respaldos/uach bash /ruta/Plataforma_UACH/scripts/respaldo.sh >> /var/log/uach-respaldo.log 2>&1
+```
+
+Cada respaldo queda en `/mnt/respaldos/uach/AAAA-MM-DD_HHMMSS/` (`base.sql.gz`, `storage/` e `INFO.txt` con fecha, commit, tamaños y la huella sha256 del volcado). `ultimo` apunta al más reciente y `ULTIMO_OK` guarda la fecha del último respaldo correcto: si esa fecha se queda atrás, revisa `/var/log/uach-respaldo.log`. Variables opcionales: `CONSERVAR_DIAS`, `CONSERVAR_MESES`, `MYSQL_CONTAINER` y `STORAGE_DIR`.
+
+**Probar la restauración** (no toca la plataforma; hacerlo tras instalar y luego una vez al mes):
+
+```bash
+RESPALDOS_DIR=/mnt/respaldos/uach bash scripts/restaurar.sh --probar
+```
+
+Carga el volcado en una base aparte (`uach_platform_prueba_restauracion`), compara tablas, usuarios, cursos, entregas y la última migración con la base actual, lee todos los archivos del respaldo y borra la base de prueba.
+
+**Restaurar de verdad** (reemplaza la base y `storage/`):
+
+```bash
+RESPALDOS_DIR=/mnt/respaldos/uach bash scripts/restaurar.sh                    # el más reciente
+RESPALDOS_DIR=/mnt/respaldos/uach bash scripts/restaurar.sh 2026-12-01_030000  # uno en concreto
+```
+
+Pide escribir `RESTAURAR`, hace antes un respaldo del estado actual, detiene backend y frontend, restaura y los vuelve a arrancar. Si algo falla a medias, la plataforma se queda detenida para no guardar datos encima de una base incompleta. `--solo-base` o `--solo-archivos` restauran solo una parte. Si el respaldo es de un commit anterior, vuelve a ese commit antes de arrancar (ver `INFO.txt`).
+
 ## Variables de entorno
 
 | Variable | Uso |
@@ -276,8 +314,10 @@ free -h           # la fila «Swap» muestra 4.0Gi
 | `npm run prisma:deploy` | Aplica migraciones existentes (producción) |
 | `npm run prisma:seed` | Carga catálogo, periodos y administrador inicial |
 | `npm run prisma:studio` | Explorador visual de la base de datos |
-| `npm --workspace=backend run test` | Pruebas unitarias del backend (110) |
-| `npm --workspace=backend run test:e2e` | Pruebas de punta a punta contra la base de pruebas (23, ver abajo) |
+| `npm --workspace=backend run test` | Pruebas unitarias del backend (123) |
+| `npm --workspace=backend run test:e2e` | Pruebas de punta a punta contra la base de pruebas (30, ver abajo) |
+| `bash scripts/respaldo.sh` | Respaldo de la base y de `storage/` (ver [respaldos](#servidor-debian-respaldos-automáticos)) |
+| `bash scripts/restaurar.sh --probar` | Prueba de restauración sin tocar la plataforma |
 | `npm --workspace=backend run lint` / `npm --workspace=frontend run lint` | Análisis estático |
 | `node frontend/scripts/generate-icons.mjs` | Regenera los íconos de la app instalable |
 
@@ -331,7 +371,7 @@ Plataforma_UACH/
 │       │                    # materials/, repository/, groups/, dashboard/, admin/, layout/, ui/…
 │       ├── lib/             # api, session, server-session, navigation, tipos por módulo
 │       └── middleware.ts    # Protección de rutas por rol
-├── scripts/                 # Backend simulado (mock-*.mjs) y dev-demo.mjs
+├── scripts/                 # Backend simulado (mock-*.mjs), dev-demo.mjs, respaldo.sh y restaurar.sh
 ├── docs/                    # Avance, bitácora, reportes y análisis inicial
 ├── nginx/nginx.conf
 ├── storage/                 # Archivos de usuarios (fuera de Git)
@@ -340,7 +380,7 @@ Plataforma_UACH/
 
 ## Siguientes pasos
 
-- **Instalar en el servidor Debian** (4 GB): swap (ver [Servidor Debian: swap](#servidor-debian-swap-antes-de-instalar)), respaldos automáticos de la BD y de `storage/`, HTTPS con `COOKIE_SECURE=true`.
+- **Instalar en el servidor Debian** (4 GB): swap (ver [Servidor Debian: swap](#servidor-debian-swap-antes-de-instalar)), programar los respaldos con cron y probar la restauración (ver [respaldos](#servidor-debian-respaldos-automáticos)), HTTPS con `COOKIE_SECURE=true`.
 - **Cargar los datos oficiales:** materias de cada carrera, periodos y la importación de alumnos.
 - **Revisión jurídica** del aviso de privacidad (hoy es un borrador).
 - El resto de pendientes, con prioridad, está en [`docs/AVANCE.md` › Lo que falta](docs/AVANCE.md#lo-que-falta).
