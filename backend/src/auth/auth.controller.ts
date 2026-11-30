@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import type { CookieOptions, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import { AllowPendingPassword } from '../common/decorators/allow-pending-password.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import type { AuthenticatedRequest } from '../common/types/auth-request';
@@ -36,10 +36,16 @@ export class AuthController {
     return session;
   }
 
+  // Público para que también se pueda salir con una sesión ya vencida (solo se
+  // borra la cookie). Con un token vigente, además se revoca en el servidor.
   @Public()
   @HttpCode(204)
   @Post('logout')
-  logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() request: Request, @Res({ passthrough: true }) res: Response) {
+    const authorization = request.headers.authorization;
+    const cookies = request.cookies as Record<string, string> | undefined;
+    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : cookies?.[SESSION_COOKIE];
+    await this.authService.logout(token);
     res.clearCookie(SESSION_COOKIE, this.cookieOptions());
   }
 

@@ -249,6 +249,16 @@ export function attemptDeadline(
 /** Margen para la latencia de red al enviar justo al terminar el tiempo. */
 export const SUBMIT_GRACE_MS = 30_000;
 
+/**
+ * Límite real de un intento: el que se fijó al empezar o el cierre ACTUAL del
+ * formulario, lo que llegue antes. Así, si el docente adelanta o agrega la
+ * fecha de cierre, los intentos en curso también se cierran (no solo los nuevos).
+ */
+export function effectiveDeadline(deadlineAt: Date | null, closesAt: Date | null): Date | null {
+  if (deadlineAt && closesAt) return deadlineAt < closesAt ? deadlineAt : closesAt;
+  return deadlineAt ?? closesAt;
+}
+
 /** ¿Puede el alumno ver su resultado? Las encuestas no muestran resultados. */
 export function resultsVisible(
   quiz: { kind: QuizKind; resultsVisibility: 'ON_SUBMIT' | 'AFTER_CLOSE' | 'NEVER'; closesAt: Date | null },
@@ -257,7 +267,10 @@ export function resultsVisible(
 ) {
   if (quiz.kind === 'SURVEY' || !submitted) return false;
   if (quiz.resultsVisibility === 'ON_SUBMIT') return true;
-  if (quiz.resultsVisibility === 'AFTER_CLOSE') return Boolean(quiz.closesAt && now >= quiz.closesAt);
+  // Después del margen de envío: mientras alguien aún puede enviar, la clave no se muestra.
+  if (quiz.resultsVisibility === 'AFTER_CLOSE') {
+    return Boolean(quiz.closesAt && now.getTime() >= quiz.closesAt.getTime() + SUBMIT_GRACE_MS);
+  }
   return false;
 }
 

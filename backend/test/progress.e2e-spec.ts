@@ -261,12 +261,33 @@ describe('Rúbricas, progreso, condiciones y bitácora (e2e)', () => {
   });
 
   it('con el periodo cerrado ya no se cambian calificaciones', async () => {
+    // Cuestionario sin fecha de cierre: sin el bloqueo, seguiría abierto tras cerrar el periodo.
+    const open = await teacher
+      .post(`/courses/${courseId}/quizzes`)
+      .send({
+        kind: 'QUIZ',
+        title: 'Repaso sin cierre',
+        questions: [{ type: 'TRUE_FALSE', prompt: '¿JOIN combina tablas?', points: 5, answerKey: { option: 'true' } }],
+      })
+      .expect(201);
+    await teacher.post(`/quizzes/${open.body.id}/publish`).send({ published: true }).expect(200);
+
     const term = await prisma.academicTerm.findUniqueOrThrow({ where: { code: catalog.term } });
     await admin.patch(`/academic/terms/${term.id}`).send({ closed: true }).expect(200);
     await teacher.patch(`/assignments/${rubricTask}/submissions/${studentIds[1]}`).send({ grade: 5 }).expect(409);
     const book = await teacher.get(`/courses/${courseId}/grades`).expect(200);
     expect(book.body.locked).toBe(true);
+
+    // Borrar una actividad calificada cambiaría las calificaciones bloqueadas.
+    await teacher.delete(`/assignments/${rubricTask}`).expect(409);
+    await teacher.delete(`/quizzes/${quizId}`).expect(409);
+    // Un alumno tampoco puede responder un cuestionario nuevo.
+    await students[1].post(`/quizzes/${open.body.id}/start`).expect(409);
+    const after = await teacher.get(`/courses/${courseId}/grades`).expect(200);
+    expect(after.body).toEqual(book.body);
+
     await admin.patch(`/academic/terms/${term.id}`).send({ closed: false }).expect(200);
+    await teacher.delete(`/quizzes/${open.body.id}`).expect(204);
   });
 
   it('bitácora: administración y por clase; los alumnos no tienen acceso', async () => {

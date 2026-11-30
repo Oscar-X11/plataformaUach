@@ -19,7 +19,8 @@ const pdf = { originalname: 'guia.pdf', mimetype: 'application/pdf', size: PDF.l
 
 const storageMock = () => {
   const save = jest.fn().mockResolvedValue('x/y.pdf');
-  return { save, storage: { save, remove: jest.fn() } as unknown as StorageService };
+  const remove = jest.fn();
+  return { save, remove, storage: { save, remove } as unknown as StorageService };
 };
 
 describe('safeUrl', () => {
@@ -76,12 +77,19 @@ describe('RepositoryService', () => {
     const create = jest.fn().mockImplementation(({ data }) => Promise.resolve(data));
     const prisma = {
       subject: { findUnique: jest.fn().mockResolvedValue({ id: 'sub' }) },
-      resource: { create, findUnique: jest.fn(), update: jest.fn().mockResolvedValue({}), delete: jest.fn() },
+      resource: {
+        create,
+        count: jest.fn().mockResolvedValue(0),
+        findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        delete: jest.fn(),
+      },
     };
     const notify = jest.fn();
-    const { storage } = storageMock();
+    const { save, remove, storage } = storageMock();
     const service = new RepositoryService(prisma as unknown as PrismaService, storage, { notify } as unknown as NotificationsService);
-    return { service, prisma, notify };
+    return { service, prisma, notify, save, remove };
   }
   const dto = { title: 'Guía de SQL', type: 'STUDY_GUIDE' as const, subjectId: 'sub' };
 
@@ -114,7 +122,35 @@ describe('RepositoryService', () => {
       prisma.resource.findUnique.mockResolvedValue({ authorId: 's1', title: 'Guía', status });
       await expect(service.review('r1', { approve: true }, admin)).rejects.toBeInstanceOf(ConflictException);
     }
-    expect(prisma.resource.update).not.toHaveBeenCalled();
+    expect(prisma.resource.updateMany).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('cada autor tiene como máximo 10 recursos esperando revisión', async () => {
+    const { service, prisma, save } = setup();
+    prisma.resource.count.mockResolvedValue(10);
+    await expect(service.upload(dto, pdf, student)).rejects.toThrow(/esperando revisión/);
+    expect(save).not.toHaveBeenCalled();
+    expect(prisma.resource.count).toHaveBeenCalledWith({ where: { authorId: 's1', status: 'PENDING' } });
+  });
+
+  it('al rechazar se borra el archivo del disco; al publicar se conserva', async () => {
+    const { service, prisma, remove } = setup();
+    prisma.resource.findUnique.mockResolvedValue({ authorId: 's1', title: 'Guía', status: 'PENDING', fileUrl: 'repository/sub/a.pdf' });
+    await service.review('r1', { approve: false, note: 'Duplicado' }, admin);
+    expect(prisma.resource.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: 'r1', status: 'PENDING' }, data: { status: 'REJECTED', fileUrl: null } });
+    expect(remove).toHaveBeenCalledWith('repository/sub/a.pdf');
+
+    remove.mockClear();
+    await service.review('r1', { approve: true }, admin);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('si otro administrador ya lo revisó al mismo tiempo, no se revisa dos veces', async () => {
+    const { service, prisma, notify } = setup();
+    prisma.resource.findUnique.mockResolvedValue({ authorId: 's1', title: 'Guía', status: 'PENDING', fileUrl: null });
+    prisma.resource.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.review('r1', { approve: true }, admin)).rejects.toBeInstanceOf(ConflictException);
     expect(notify).not.toHaveBeenCalled();
   });
 

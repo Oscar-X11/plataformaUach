@@ -579,7 +579,7 @@ export function createClasswork(ctx) {
       if (!body.dryRun && toCreate.length > 100) return bad(res, "Importa como máximo 100 alumnos por petición");
       for (const row of rows) {
         if (row.status === "new" && !body.dryRun) {
-          row.initialPassword = `${row.username.slice(-3)}${plain(row.nombre.split(" ")[0])}`;
+          row.initialPassword = tempPassword();
           const created = { id: randomUUID(), username: row.username, fullName: row.fullName, role: "STUDENT", status: "ACTIVE", mustChangePassword: true, avatarUrl: null, facultyId: null, careerId: null, createdAt: new Date().toISOString() };
           users.set(row.username, { password: row.initialPassword, user: created });
           row.status = "created";

@@ -71,6 +71,10 @@ describe('Flujos principales (e2e)', () => {
       .send({ rows: [{ line: 2, matricula: STUDENT.username, nombre: 'Ana', apPat: 'Prueba', apMat: 'E2E' }] })
       .expect(200);
     const initial = imported.body.rows.find((row: { initialPassword?: string }) => row.initialPassword).initialPassword;
+    // Aleatoria: nada que se pueda deducir de la matrícula o del nombre.
+    expect(initial).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+    expect(initial).not.toContain('ana');
+    await student.post('/auth/login').send({ username: STUDENT.username, password: '001ana' }).expect(401);
     const login = await student.post('/auth/login').send({ username: STUDENT.username, password: initial }).expect(200);
     studentId = login.body.user.id;
     await student
@@ -255,5 +259,20 @@ describe('Flujos principales (e2e)', () => {
 
     // El administrador no se ve afectado.
     await admin.get('/auth/me').expect(200);
+  });
+
+  it('cerrar sesión revoca el token en el servidor, no solo la cookie', async () => {
+    const server = app.getHttpServer();
+    const login = await request(server).post('/auth/login').send(ADMIN).expect(200);
+    const cookie = login.headers['set-cookie'] as unknown as string[];
+    const token = login.body.accessToken as string;
+    await request(server).get('/auth/me').set('Cookie', cookie).expect(200);
+
+    await request(server).post('/auth/logout').set('Cookie', cookie).expect(204);
+    // Una copia del token tomada antes de salir ya no sirve, ni como cookie ni como Bearer.
+    await request(server).get('/auth/me').set('Cookie', cookie).expect(401);
+    await request(server).get('/auth/me').set('Authorization', `Bearer ${token}`).expect(401);
+    // Salir sin sesión vigente sigue respondiendo bien (solo borra la cookie).
+    await request(server).post('/auth/logout').expect(204);
   });
 });

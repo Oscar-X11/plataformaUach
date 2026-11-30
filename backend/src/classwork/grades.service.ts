@@ -11,7 +11,9 @@ export function csvCell(value: string | number | null) {
   if (value === null) return '';
   let text = String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  // \r también obliga a entrecomillar: sin comillas, un CR suelto puede abrir una
+  // fila nueva cuyo texto («=1+1») Excel evaluaría como fórmula.
+  return /[",\r\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 @Injectable()

@@ -19,6 +19,7 @@ import {
   answerText,
   AnswerValue,
   attemptDeadline,
+  effectiveDeadline,
   gradeAnswer,
   normalizeAnswer,
   normalizeQuestions,
@@ -150,7 +151,7 @@ export class QuizzesService {
         continue;
       }
       const own = quiz.attempts[0] as AttemptRow | undefined;
-      const attempt = own ? await this.finalizeIfExpired(own, now) : null;
+      const attempt = own ? await this.finalizeIfExpired(own, quiz, now) : null;
       const visible = resultsVisible(quiz, Boolean(attempt?.submittedAt), now);
       const availability = evaluate!({ requiresKind: quiz.requiresKind, requiresId: quiz.requiresId });
       items.push({
@@ -274,7 +275,9 @@ export class QuizzesService {
   }
 
   async remove(quizId: string, user: TokenPayload) {
-    await this.loadForManager(quizId, user);
+    const quiz = await this.loadForManager(quizId, user);
+    // Borrar el cuestionario borra en cascada los intentos y sus puntajes.
+    await this.access.assertTermOpen(quiz.courseId, 'ya no se pueden borrar actividades');
     await this.prisma.quiz.delete({ where: { id: quizId } });
   }
 
@@ -292,7 +295,7 @@ export class QuizzesService {
       where: { quizId_studentId: { quizId, studentId: user.sub } },
       select: ATTEMPT_SELECT,
     });
-    const attempt = row ? await this.finalizeIfExpired(row) : null;
+    const attempt = row ? await this.finalizeIfExpired(row, quiz) : null;
     const evaluate = await this.availability.evaluator(quiz.courseId, user.sub);
     const availability = evaluate({ requiresKind: quiz.requiresKind, requiresId: quiz.requiresId });
     return { ...this.studentView(quiz, attempt), lockedReason: !attempt && !availability.available ? availability.reason : null };
@@ -332,7 +335,8 @@ export class QuizzesService {
         ? {
             status: submitted ? 'submitted' : 'in_progress',
             startedAt: attempt.startedAt,
-            deadlineAt: attempt.deadlineAt,
+            // El reloj del alumno refleja el cierre actual si el docente lo adelantó.
+            deadlineAt: effectiveDeadline(attempt.deadlineAt, quiz.closesAt),
             submittedAt: attempt.submittedAt,
             score: visible ? decimalToNumber(attempt.score) : null,
             maxScore: attempt.maxScore,
@@ -365,6 +369,8 @@ export class QuizzesService {
       select: { id: true },
     });
     if (!existing) {
+      // Un intento nuevo produce un puntaje: con el periodo cerrado ya no se permite.
+      await this.access.assertTermOpen(quiz.courseId, 'ya no se pueden responder cuestionarios');
       if (quizWindow(quiz) !== 'open') throw new BadRequestException('Este formulario no está abierto');
       await this.availability.assertAvailable(quiz.courseId, user.sub, {
         requiresKind: quiz.requiresKind,
@@ -409,7 +415,8 @@ export class QuizzesService {
       (q) => q.required && !fresh.answers.some((answer) => answer.questionId === q.id),
     );
     // Si se acabó el tiempo se envía con lo contestado, aunque falten obligatorias.
-    const expired = Boolean(fresh.deadlineAt && Date.now() > fresh.deadlineAt.getTime());
+    const deadline = effectiveDeadline(fresh.deadlineAt, quiz.closesAt);
+    const expired = Boolean(deadline && Date.now() > deadline.getTime());
     if (missing.length && !expired) {
       const numbers = missing.map((q) => q.position + 1).join(', ');
       throw new BadRequestException(`Faltan preguntas obligatorias: ${numbers}`);
@@ -432,8 +439,11 @@ export class QuizzesService {
       select: ATTEMPT_SELECT,
     });
     if (!row) throw new BadRequestException('Primero empieza el formulario');
-    const attempt = await this.finalizeIfExpired(row);
+    const attempt = await this.finalizeIfExpired(row, quiz);
     if (attempt.submittedAt) throw new ConflictException('Ya enviaste tus respuestas');
+    // Con el periodo cerrado las respuestas ya no cambian. Si el intento vence
+    // después, se cierra con lo que se guardó antes del cierre.
+    await this.access.assertTermOpen(quiz.courseId, 'ya no se pueden enviar respuestas');
     return { quiz, attempt };
   }
 
@@ -470,11 +480,17 @@ export class QuizzesService {
   }
 
   /** Si el tiempo terminó sin enviar, se envía con lo guardado. */
-  private async finalizeIfExpired(attempt: AttemptRow, now = new Date()): Promise<AttemptRow> {
-    if (attempt.submittedAt || !attempt.deadlineAt) return attempt;
-    if (now.getTime() <= attempt.deadlineAt.getTime() + SUBMIT_GRACE_MS) return attempt;
+  private async finalizeIfExpired(
+    attempt: AttemptRow,
+    current: { closesAt: Date | null },
+    now = new Date(),
+  ): Promise<AttemptRow> {
+    // Se usa el cierre actual del formulario, no solo el límite fijado al empezar.
+    const deadline = effectiveDeadline(attempt.deadlineAt, current.closesAt);
+    if (attempt.submittedAt || !deadline) return attempt;
+    if (now.getTime() <= deadline.getTime() + SUBMIT_GRACE_MS) return attempt;
     const quiz = await this.prisma.quiz.findUniqueOrThrow({ where: { id: attempt.quizId }, select: QUIZ_SELECT });
-    return this.finalize(quiz, attempt, attempt.deadlineAt);
+    return this.finalize(quiz, attempt, deadline);
   }
 
   /** Califica lo automático, marca lo que revisa el docente y cierra el intento. */
@@ -584,7 +600,7 @@ export class QuizzesService {
       select: { ...ATTEMPT_SELECT, student: { select: { id: true, fullName: true, username: true } } },
     });
     if (!row) throw new NotFoundException('Respuesta no encontrada');
-    const attempt = { ...(await this.finalizeIfExpired(row)), student: row.student };
+    const attempt = { ...(await this.finalizeIfExpired(row, quiz)), student: row.student };
     const answers = new Map(attempt.answers.map((answer) => [answer.questionId, answer]));
     return {
       id: attempt.id,
@@ -723,15 +739,17 @@ export class QuizzesService {
 
   /** Cierra los intentos vencidos antes de mostrar resultados. */
   private async finalizeExpired(quiz: QuizRow) {
+    const cutoff = new Date(Date.now() - SUBMIT_GRACE_MS);
+    // Si el formulario ya cerró, vencen todos los intentos abiertos aunque se hayan
+    // empezado sin límite o con un cierre posterior (el docente lo adelantó).
+    const closed = Boolean(quiz.closesAt && quiz.closesAt < cutoff);
     const expired = await this.prisma.quizAttempt.findMany({
-      where: {
-        quizId: quiz.id,
-        submittedAt: null,
-        deadlineAt: { lt: new Date(Date.now() - SUBMIT_GRACE_MS) },
-      },
+      where: { quizId: quiz.id, submittedAt: null, ...(closed ? {} : { deadlineAt: { lt: cutoff } }) },
       select: ATTEMPT_SELECT,
     });
-    for (const attempt of expired) await this.finalize(quiz, attempt, attempt.deadlineAt ?? new Date());
+    for (const attempt of expired) {
+      await this.finalize(quiz, attempt, effectiveDeadline(attempt.deadlineAt, quiz.closesAt) ?? new Date());
+    }
   }
 
   /** Ajustes validados: fechas en orden y resultados «después del cierre» con fecha de cierre. */

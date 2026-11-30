@@ -70,10 +70,26 @@ export function homeForRole(role: UserRole) {
   return role === "ADMIN" ? "/administracion" : "/dashboard";
 }
 
-/** Evita redirecciones abiertas: solo rutas internas. */
+/** Origen ficticio para resolver rutas sin depender de window (también corre en el middleware). */
+const INTERNAL_ORIGIN = "http://interno.invalid";
+
+/**
+ * Evita redirecciones abiertas: solo rutas internas. No basta con mirar el
+ * prefijo: el navegador convierte «/\evil.com» o «/<tab>/evil.com» en «//evil.com»
+ * (otro sitio). Por eso se rechazan «\» y caracteres de control, y se comprueba
+ * que la ruta, ya resuelta, siga en el mismo origen.
+ */
 export function safeRedirectPath(value: string | null | undefined) {
   if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
-  return value;
+  // eslint-disable-next-line no-control-regex
+  if (/[\\\u0000-\u001f\u007f]/.test(value)) return null;
+  try {
+    const url = new URL(value, INTERNAL_ORIGIN);
+    if (url.origin !== INTERNAL_ORIGIN) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 interface TokenClaims {

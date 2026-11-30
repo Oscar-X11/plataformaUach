@@ -158,6 +158,11 @@ if ((BASE)); then
   gzip -dc "$VOLCADO" | docker exec -i "$MYSQL_CONTAINER" sh -c \
     'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "$MYSQL_DATABASE"' \
     2> >(grep -v 'Using a password on the command line' >&2)
+  # El volcado regresa version_sesion a su valor de entonces: sin esto, volverían a
+  # valer sesiones cerradas después del respaldo (cambio o reseteo de contraseña,
+  # cuentas desactivadas). Se invalidan todas; cada quien vuelve a iniciar sesión.
+  mysql_root "$BASE_ACTUAL" <<<"UPDATE usuarios SET version_sesion = version_sesion + 1;"
+  registrar "Sesiones anteriores invalidadas: todos deben volver a iniciar sesión."
   registrar "Base restaurada → $(resumen_base "$BASE_ACTUAL" | paste -sd' ' | sed 's/ última/ · última/')"
 fi
 

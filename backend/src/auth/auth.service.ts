@@ -112,6 +112,21 @@ export class AuthService {
     return this.createSession(updated);
   }
 
+  /**
+   * Cierra la sesión en el servidor: sube sessionVersion, así que ese token (y
+   * cualquier copia) deja de valer en todos los dispositivos. Solo actúa con un
+   * token válido y vigente; con uno vencido o ya revocado no hace nada.
+   */
+  async logout(token: string | undefined) {
+    const payload = token ? this.tokens.verify(token) : null;
+    if (!payload) return;
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: payload.sub, sessionVersion: payload.sv },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    if (count) this.sessions.forget(payload.sub);
+  }
+
   private createSession({ sessionVersion, ...user }: SessionUser & { sessionVersion: number }) {
     const { token, expiresAt } = this.tokens.sign({
       sub: user.id,

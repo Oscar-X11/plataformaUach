@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
   CHANGE_PASSWORD_ROUTE,
@@ -19,10 +19,18 @@ export async function serverApi<T>(path: string): Promise<T> {
   const token = cookies().get(SESSION_COOKIE)?.value;
   if (!token) redirect("/login");
 
+  // Se reenvía la IP del alumno que puso Nginx. Sin esto, el backend ve todas las
+  // peticiones del servidor de Next como una sola IP y el límite de peticiones
+  // (120/min) se compartiría entre todos los usuarios.
+  const forwardedFor = headers().get("x-forwarded-for");
+
   let response: Response;
   try {
     response = await fetch(`${API_INTERNAL_URL}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(forwardedFor ? { "X-Forwarded-For": forwardedFor } : {}),
+      },
       cache: "no-store",
     });
   } catch {

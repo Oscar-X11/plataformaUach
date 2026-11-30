@@ -195,7 +195,7 @@ Revisado el 2026-11-29. Orden sugerido: primero lo que impide usarla con persona
 
 ### 1. Antes de usarla con personas reales
 - ⬜ **Revisión a mano** de lo nuevo de las fases 3 y 4 como docente y como alumno: rúbricas y cuestionarios (con los avisos y confirmaciones del 2026-11-25), condiciones, pesos, Seguimiento, Reutilizar clase, búsqueda y app instalable. También los permisos del administrador, la revisión del repositorio, las descargas con nombre original, «Liberar espacio» en Periodos y la página de Errores con «Reportar un problema».
-- ⬜ **Instalar en el servidor Debian** (4 GB): Docker Compose con Nginx (`npm run docker:build` y `npm run docker:up`), migraciones con `prisma migrate deploy`, HTTPS con `COOKIE_SECURE=true` y `CORS_ORIGINS` del dominio real.
+- ⬜ **Instalar en el servidor Debian** (4 GB): Docker Compose con Nginx (`npm run docker:build` y `npm run docker:up`), migraciones con `prisma migrate deploy`, certificados TLS en `nginx/certs/` (HTTPS ya es obligatorio: sin ellos Nginx no arranca y el backend exige `COOKIE_SECURE=true`) y `CORS_ORIGINS` del dominio real.
 - ⬜ **Swap** de 4 GB en el servidor, antes de compilar: pasos en el README («Servidor Debian: swap»).
 - 🔄 **Respaldos automáticos:** los scripts ya están (`scripts/respaldo.sh` y `scripts/restaurar.sh`, pasos en el README, «Servidor Debian: respaldos automáticos»). Falta en el servidor: montar el disco de respaldos, programar el cron y correr `restaurar.sh --probar`. Necesarios antes de usar «Liberar espacio» con datos reales.
 - ⬜ **Probar desde otra computadora y desde un celular**, incluida la instalación como app (Android e iPhone).

@@ -234,6 +234,8 @@ export class AssignmentsService {
   async remove(assignmentId: string, user: TokenPayload) {
     const { assignment } = await this.resolve(assignmentId, user);
     await this.access.assertCanManage(assignment.courseId, user);
+    // Borrar la tarea borra en cascada las entregas y sus calificaciones.
+    await this.access.assertTermOpen(assignment.courseId, 'ya no se pueden borrar actividades');
     const files = await this.prisma.submissionFile.findMany({
       where: { submission: { assignmentId } },
       select: { fileUrl: true },

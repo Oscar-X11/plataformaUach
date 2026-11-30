@@ -3,7 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { SessionStateService } from '../auth/session-state.service';
 import { PrismaService } from '../database/prisma.service';
 import { ImportStudentRowDto } from './dto/users.dto';
-import { prepareStudentRows, studentInitialPassword } from './student-import';
+import { prepareStudentRows } from './student-import';
 import { UsersService } from './users.service';
 
 jest.mock('bcrypt', () => ({
@@ -17,19 +17,6 @@ const row = (line: number, matricula: string, nombre = 'Oscar', apPat = 'Pérez'
   nombre,
   apPat,
   apMat,
-});
-
-describe('studentInitialPassword', () => {
-  it('usa los últimos 3 dígitos y el primer nombre en minúsculas', () => {
-    expect(studentInitialPassword('500525123', 'Oscar')).toBe('123oscar');
-    expect(studentInitialPassword('500525123', 'OSCAR')).toBe('123oscar');
-  });
-
-  it('toma solo el primer nombre y quita acentos y signos', () => {
-    expect(studentInitialPassword('100200045', '  María   José ')).toBe('045maria');
-    expect(studentInitialPassword('100200045', 'Ma. Guadalupe')).toBe('045ma');
-    expect(studentInitialPassword('100200045', 'Begoña')).toBe('045begona');
-  });
 });
 
 describe('prepareStudentRows', () => {
@@ -77,15 +64,16 @@ describe('UsersService.importStudents', () => {
   it('crea solo las nuevas, con contraseña cifrada y cambio obligatorio', async () => {
     const result = await service.importStudents({ rows: [row(2, '500525123'), row(3, '500525124')] });
     expect(result.summary).toEqual({ new: 0, created: 1, exists: 1, errors: 0 });
-    expect(result.rows[0].initialPassword).toBe('123oscar');
-    expect(bcrypt.hash).toHaveBeenCalledWith('123oscar', expect.any(Number));
+    const password = result.rows[0].initialPassword!;
+    expect(password).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+    expect(bcrypt.hash).toHaveBeenCalledWith(password, expect.any(Number));
     expect(createMany).toHaveBeenCalledWith({
       data: [
         {
           username: '500525123',
           fullName: 'Oscar Pérez López',
           role: 'STUDENT',
-          passwordHash: 'hash:123oscar',
+          passwordHash: `hash:${password}`,
           mustChangePassword: true,
           careerId: null,
           facultyId: null,

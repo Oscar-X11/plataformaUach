@@ -38,15 +38,9 @@ const plain = (value: string) =>
     .toLowerCase()
     .replace(/[^a-z]/g, '');
 
-/**
- * Contraseña inicial acordada con la universidad: últimos 3 dígitos de la
- * matrícula + primer nombre en minúsculas y sin acentos.
- * Ej.: 500525123 + "Oscar" → "123oscar". Se debe cambiar al primer inicio de sesión.
- */
-export function studentInitialPassword(matricula: string, nombre: string) {
-  const firstName = plain(collapse(nombre).split(' ')[0] ?? '');
-  return `${matricula.trim().slice(-3)}${firstName}`;
-}
+// La contraseña inicial ya no se deriva de la matrícula ni del nombre (era
+// adivinable por docentes y compañeros): users.service la genera al azar con
+// generateTemporaryPassword y se entrega en el CSV de credenciales.
 
 /** Valida y normaliza las filas; marca vacías, inválidas y repetidas dentro del archivo. */
 export function prepareStudentRows(rows: StudentImportInput[]): StudentImportRow[] {

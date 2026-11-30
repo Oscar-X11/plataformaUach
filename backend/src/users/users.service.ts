@@ -17,7 +17,7 @@ import {
   ImportStudentsDto,
   ListUsersQuery,
 } from './dto/users.dto';
-import { prepareStudentRows, studentInitialPassword, summarize } from './student-import';
+import { prepareStudentRows, summarize } from './student-import';
 
 // Sin caracteres que se confunden al dictarlos (0/o, 1/l/i).
 const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -137,11 +137,11 @@ export class UsersService {
       throw new BadRequestException(`Importa como máximo ${IMPORT_CREATE_MAX} alumnos por petición`);
     }
 
-    const inputs = new Map(dto.rows.map((row) => [row.line, row]));
+    // Contraseña inicial aleatoria por alumno: nada derivable de la matrícula ni
+    // del nombre. Se entrega una sola vez en esta respuesta (CSV de credenciales).
     const data = await Promise.all(
       toCreate.map(async (row) => {
-        const input = inputs.get(row.line)!;
-        row.initialPassword = studentInitialPassword(input.matricula, input.nombre);
+        row.initialPassword = generateTemporaryPassword();
         return {
           username: row.username,
           fullName: row.fullName,

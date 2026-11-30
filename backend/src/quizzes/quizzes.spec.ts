@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   attemptDeadline,
+  effectiveDeadline,
   gradeAnswer,
   normalizeAnswer,
   normalizeQuestions,
@@ -114,12 +115,25 @@ describe('Fechas, tiempo límite y resultados', () => {
     expect(attemptDeadline({ timeLimitMinutes: null, closesAt: null }, now)).toBeNull();
   });
 
+  it('el cierre actual también limita los intentos ya empezados', () => {
+    // Se fijó un límite al empezar, pero el docente adelantó el cierre.
+    expect(effectiveDeadline(at('2026-11-24T12:00:00Z'), at('2026-11-24T10:05:00Z'))).toEqual(at('2026-11-24T10:05:00Z'));
+    // Empezó sin límite y luego se agregó fecha de cierre.
+    expect(effectiveDeadline(null, at('2026-11-24T11:00:00Z'))).toEqual(at('2026-11-24T11:00:00Z'));
+    // El cierre posterior no alarga un tiempo límite.
+    expect(effectiveDeadline(at('2026-11-24T10:30:00Z'), at('2026-11-24T12:00:00Z'))).toEqual(at('2026-11-24T10:30:00Z'));
+    expect(effectiveDeadline(null, null)).toBeNull();
+  });
+
   it('cuándo ve el alumno su resultado', () => {
     const quiz = { kind: 'QUIZ' as const, closesAt: at('2026-11-24T12:00:00Z') };
     expect(resultsVisible({ ...quiz, resultsVisibility: 'ON_SUBMIT' }, true, now)).toBe(true);
     expect(resultsVisible({ ...quiz, resultsVisibility: 'ON_SUBMIT' }, false, now)).toBe(false);
     expect(resultsVisible({ ...quiz, resultsVisibility: 'AFTER_CLOSE' }, true, now)).toBe(false);
     expect(resultsVisible({ ...quiz, resultsVisibility: 'AFTER_CLOSE' }, true, at('2026-11-24T13:00:00Z'))).toBe(true);
+    // Durante el margen de envío (30 s tras el cierre) la clave todavía no se muestra.
+    expect(resultsVisible({ ...quiz, resultsVisibility: 'AFTER_CLOSE' }, true, at('2026-11-24T12:00:10Z'))).toBe(false);
+    expect(resultsVisible({ ...quiz, resultsVisibility: 'AFTER_CLOSE' }, true, at('2026-11-24T12:00:31Z'))).toBe(true);
     expect(resultsVisible({ ...quiz, resultsVisibility: 'NEVER' }, true, now)).toBe(false);
     expect(resultsVisible({ ...quiz, kind: 'SURVEY', resultsVisibility: 'ON_SUBMIT' }, true, now)).toBe(false);
   });

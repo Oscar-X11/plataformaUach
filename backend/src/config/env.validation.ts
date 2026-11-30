@@ -86,9 +86,19 @@ export function validateEnv(config: Record<string, unknown>) {
     throw new Error(`Configuración de entorno inválida:\n${details}`);
   }
 
-  if (INSECURE_SECRETS.has(validated.JWT_SECRET)) {
+  // Los corchetes angulares delatan el marcador de .env.example sin reemplazar
+  // («<generar-secreto-...>»), que mide más de 32 caracteres y es público.
+  if (INSECURE_SECRETS.has(validated.JWT_SECRET) || /[<>]/.test(validated.JWT_SECRET)) {
     throw new Error(
-      'JWT_SECRET usa un valor inseguro conocido. Define un secreto aleatorio.',
+      'JWT_SECRET usa un valor inseguro conocido o el marcador de .env.example. Define un secreto aleatorio.',
+    );
+  }
+
+  // En producción la cookie de sesión solo debe viajar por HTTPS: sin esto, se
+  // puede copiar en la red del campus y reutilizar.
+  if (validated.NODE_ENV === 'production' && !validated.COOKIE_SECURE) {
+    throw new Error(
+      'En producción se requiere HTTPS: define COOKIE_SECURE=true y configura los certificados de Nginx (ver README, «HTTPS»).',
     );
   }
 

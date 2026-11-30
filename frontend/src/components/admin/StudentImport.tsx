@@ -204,7 +204,7 @@ export function StudentImport({
 
       <FormAlert
         tone="info"
-        message="Contraseña inicial: últimos 3 dígitos de la matrícula + primer nombre en minúsculas y sin acentos (500525123, Óscar → 123oscar). Al entrar por primera vez, la plataforma les pedirá cambiarla."
+        message="Cada alumno recibe una contraseña inicial aleatoria (p. ej. k7mp-4xr9-qa2h). Al terminar descarga la lista para repartirlas; al entrar por primera vez, la plataforma les pedirá cambiarla."
       />
 
       {!created && (

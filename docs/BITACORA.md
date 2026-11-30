@@ -24,12 +24,41 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 - README: sección «Servidor Debian: respaldos automáticos» (cron, probar y restaurar), scripts nuevos en la tabla y número de pruebas corregido (123 unitarias y 30 e2e; decía 110 y 23).
 - `AVANCE.md` corregido: Fase 4 marcada como completa (lo que queda es opcional), «registro» ahora es «primer acceso», `ModulePending` sin uso, respaldos en 🔄 (faltan cron y disco en el servidor).
 - Commit `d08f78a` (respaldos automáticos, prueba de restauración y AVANCE al día), subido a `origin/master`.
+- **Auditoría de seguridad completa** (skill `security-audit`, perfil standard, commit `e442943`). Fue solo de lectura: no se ejecutó código porque en Windows no hay sandbox aislado. Hubo 22 unidades de cobertura en 4 olas, y el crítico final quedó sin huecos. Salieron **0 hallazgos confirmados y 10 hipótesis `needs_validation`**, todas verificadas de forma independiente. Los resultados están fuera del repositorio, en `~/security-audit-skill/Plataforma_UACH/run-1/` (`REPORT.md`, `NEEDS-VALIDATION.md`, `findings.json`). La auditoría en sí no modificó código.
+- **Correcciones de la auditoría** (sin commit). Están las 10 hipótesis más el `JWT_SECRET` de ejemplo:
+  - **Contraseña inicial de alumnos importados:** ahora es aleatoria (`generateTemporaryPassword`, unos 59 bits) y se entrega en el CSV de credenciales. Se quitó la fórmula matrícula + nombre (backend, texto de la importación y backend simulado).
+  - **Periodo cerrado:** ya no se pueden borrar tareas ni cuestionarios, iniciar intentos nuevos ni guardar o enviar respuestas (`assertTermOpen`). Un intento que vence después del cierre se cierra con lo guardado antes.
+  - **Cierre de cuestionarios:** el límite de cada intento es el que se fijó al empezar o el cierre actual, lo que llegue antes (`effectiveDeadline`). Si el docente adelanta o agrega la fecha de cierre, los intentos en curso también se cierran. Las claves `AFTER_CLOSE` se muestran hasta 30 s después del cierre.
+  - **Logout:** con un token vigente sube `sessionVersion`, lo que cierra la sesión en todos los dispositivos. Sin sesión, solo borra la cookie.
+  - **HTTPS obligatorio en producción:** el backend no arranca con `NODE_ENV=production` sin `COOKIE_SECURE=true`. Nginx solo sirve por 443 con HSTS (el puerto 80 redirige), y compose monta `nginx/certs/` (sin versionar) y fija `COOKIE_SECURE`. Se repiten los encabezados de seguridad en `/protected-storage/`.
+  - **`JWT_SECRET`:** se rechaza el marcador de `.env.example` (y cualquier valor con `<` o `>`).
+  - **Redirección tras el login:** `safeRedirectPath` rechaza la barra invertida y los caracteres de control, y exige el mismo origen.
+  - **SSR:** reenvía `X-Forwarded-For` al backend, así cada alumno tiene su propio límite de peticiones.
+  - **Repositorio:** máximo 10 recursos pendientes por autor. Al rechazar se borra el archivo, y la revisión es atómica: si dos administradores revisan a la vez, cuenta solo una.
+  - **`restaurar.sh`:** tras cargar el volcado invalida todas las sesiones (`version_sesion + 1`).
+  - **`csvCell`:** también entrecomilla el retorno de carro (CR).
+- Pruebas: 131 unitarias y 31 e2e pasan. Lint y tipos sin errores en backend y frontend. Pruebas nuevas: entorno de producción, logout, `csvCell`, cuota y revisión del repositorio, `effectiveDeadline`, clave `AFTER_CLOSE` en el margen, borrado e intento con periodo cerrado, contraseña aleatoria y logout de punta a punta.
 
 ### Importante
 - Los respaldos guardan hashes de contraseñas y datos de alumnos: la carpeta se crea con permisos `700`/`600`. El disco de respaldos debe estar en el servidor o en un lugar igual de protegido.
 - Hacer `restaurar.sh --probar` al instalar y luego una vez al mes.
+- Prioridades de la auditoría:
+  1. Contraseña inicial derivable de los alumnos importados (`student-import.ts:46-49`).
+  2. Borrado de actividades calificadas y cuestionarios enviados con el periodo cerrado (falta `assertTermOpen`).
+  3. Intentos de cuestionario que aún se pueden escribir tras el cierre, con las claves `AFTER_CLOSE` ya liberadas.
+  4. El tráfico SSR comparte un solo cubo de límite de peticiones.
+  5. El logout no revoca la sesión en el servidor.
+  6. Redirección abierta con `\` en `?next=`.
+  7. El repositorio no tiene cuota de disco.
+  8. Restaurar un respaldo revive sesiones revocadas.
+  9. `csvCell` no entrecomilla un CR suelto.
+
+- Con Docker ya no se puede usar HTTP: hacen falta `nginx/certs/fullchain.pem` y `privkey.pem` (en local, uno autofirmado; ver README, «HTTPS»).
+- Si ya se importaron alumnos con la fórmula anterior y siguen sin entrar, hay que resetear sus contraseñas desde la administración.
 
 ### Pendiente
+- Revisar y hacer commit de las correcciones de seguridad.
+- En el servidor: conseguir el certificado TLS (Let's Encrypt o el de la universidad) y colocarlo en `nginx/certs/`.
 - En el servidor: montar el disco de respaldos, `apt install rsync`, programar el cron y correr `--probar`.
 - El resto sigue igual que el 2026-11-25 (prueba a mano, instalación, datos reales).
 

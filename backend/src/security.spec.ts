@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AuthService } from './auth/auth.service';
+import { SessionStateService } from './auth/session-state.service';
 import { TokenService } from './auth/token.service';
+import { csvCell } from './classwork/grades.service';
 import { EnvironmentVariables, validateEnv } from './config/env.validation';
 import { PrismaService } from './database/prisma.service';
 import { FilesService } from './files/files.service';
@@ -23,6 +26,19 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ DATABASE_URL: 'mysql://x', JWT_SECRET: 'corto' })).toThrow(
       /32 caracteres/,
     );
+  });
+
+  it('rechaza el marcador de .env.example como JWT_SECRET', () => {
+    expect(() =>
+      validateEnv({ DATABASE_URL: 'mysql://x', JWT_SECRET: '<generar-secreto-aleatorio-de-48-bytes>' }),
+    ).toThrow(/marcador/);
+  });
+
+  it('en producción exige COOKIE_SECURE (HTTPS)', () => {
+    const base = { DATABASE_URL: 'mysql://x', JWT_SECRET: SECRET, NODE_ENV: 'production' };
+    expect(() => validateEnv(base)).toThrow(/COOKIE_SECURE/);
+    expect(validateEnv({ ...base, COOKIE_SECURE: 'true' }).COOKIE_SECURE).toBe(true);
+    expect(validateEnv({ ...base, NODE_ENV: 'development' }).COOKIE_SECURE).toBe(false);
   });
 
   it('aplica valores por defecto y convierte tipos', () => {
@@ -128,5 +144,49 @@ describe('FilesService', () => {
     await expect(
       files.authorize('submissions/tarea.pdf', { ...student, sub: 'otro' }),
     ).resolves.toBeDefined();
+  });
+});
+
+describe('AuthService.logout', () => {
+  const tokens = new TokenService(configFor({}));
+  const updateMany = jest.fn();
+  const forget = jest.fn();
+  const auth = new AuthService(
+    { user: { updateMany } } as unknown as PrismaService,
+    tokens,
+    { forget } as unknown as SessionStateService,
+  );
+
+  beforeEach(() => {
+    updateMany.mockReset().mockResolvedValue({ count: 1 });
+    forget.mockReset();
+  });
+
+  it('revoca en el servidor: sube sessionVersion solo si el token sigue vigente', async () => {
+    const { token } = tokens.sign({ sub: 'u1', role: 'STUDENT', mustChangePassword: false, sv: 3 });
+    await auth.logout(token);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'u1', sessionVersion: 3 },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    expect(forget).toHaveBeenCalledWith('u1');
+  });
+
+  it('sin token o con uno inválido solo se borra la cookie', async () => {
+    await auth.logout(undefined);
+    await auth.logout('no-es-un-token');
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('csvCell', () => {
+  it('neutraliza fórmulas al inicio y entrecomilla separadores', () => {
+    expect(csvCell('=1+1')).toBe("'=1+1");
+    expect(csvCell('a;b')).toBe('"a;b"');
+    expect(csvCell('dice "hola"')).toBe('"dice ""hola"""');
+  });
+
+  it('un retorno de carro suelto no abre una fila nueva con una fórmula', () => {
+    expect(csvCell('abc\r=1+1')).toBe('"abc\r=1+1"');
   });
 });

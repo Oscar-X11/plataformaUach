@@ -207,7 +207,24 @@ docker compose exec backend npx prisma migrate deploy
 docker compose exec backend npx prisma db seed
 ```
 
-La plataforma queda en `http://localhost` (puerto `NGINX_PORT`). MySQL y Redis solo escuchan en `127.0.0.1`. Compose está ajustado a un servidor de 4 GB (límites de memoria, MySQL afinado).
+La plataforma queda en `https://localhost` (puertos `NGINX_HTTPS_PORT` y `NGINX_PORT`, que solo redirige a HTTPS). MySQL y Redis solo escuchan en `127.0.0.1`. Compose está ajustado a un servidor de 4 GB (límites de memoria, MySQL afinado).
+
+### HTTPS (obligatorio con Docker)
+
+Con Docker la plataforma solo se sirve por HTTPS: la cookie de sesión va marcada `Secure` (`COOKIE_SECURE=true`) y el backend **no arranca** en producción sin ella. Nginx espera los certificados en `nginx/certs/` (la carpeta no se versiona):
+
+- `nginx/certs/fullchain.pem`: certificado con la cadena intermedia.
+- `nginx/certs/privkey.pem`: llave privada (permisos `600`).
+
+En el servidor, con un dominio público, se pueden obtener con Let's Encrypt (`certbot certonly --webroot -w nginx/certbot -d <dominio>`; Nginx ya sirve `/.well-known/acme-challenge/` por el puerto 80) y copiarlos o enlazarlos a `nginx/certs/`. Si la universidad entrega su propio certificado, se colocan los dos archivos con esos nombres.
+
+Para probar Docker en tu equipo basta un certificado autofirmado (el navegador mostrará una advertencia):
+
+```bash
+mkdir -p nginx/certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=localhost" \
+  -keyout nginx/certs/privkey.pem -out nginx/certs/fullchain.pem
+```
 
 ### Servidor Debian: swap (antes de instalar)
 
@@ -280,7 +297,7 @@ RESPALDOS_DIR=/mnt/respaldos/uach bash scripts/restaurar.sh                    #
 RESPALDOS_DIR=/mnt/respaldos/uach bash scripts/restaurar.sh 2026-12-01_030000  # uno en concreto
 ```
 
-Pide escribir `RESTAURAR`, hace antes un respaldo del estado actual, detiene backend y frontend, restaura y los vuelve a arrancar. Si algo falla a medias, la plataforma se queda detenida para no guardar datos encima de una base incompleta. `--solo-base` o `--solo-archivos` restauran solo una parte. Si el respaldo es de un commit anterior, vuelve a ese commit antes de arrancar (ver `INFO.txt`).
+Pide escribir `RESTAURAR`, hace antes un respaldo del estado actual, detiene backend y frontend, restaura y los vuelve a arrancar. Si algo falla a medias, la plataforma se queda detenida para no guardar datos encima de una base incompleta. Al restaurar la base se invalidan todas las sesiones (todos vuelven a iniciar sesión), para que no revivan sesiones cerradas después del respaldo. Ojo: también vuelven las contraseñas y el estado de las cuentas de ese momento; si entre el respaldo y la restauración se reseteó una contraseña o se desactivó una cuenta, hay que repetirlo. `--solo-base` o `--solo-archivos` restauran solo una parte. Si el respaldo es de un commit anterior, vuelve a ese commit antes de arrancar (ver `INFO.txt`).
 
 ## Variables de entorno
 
@@ -289,15 +306,15 @@ Pide escribir `RESTAURAR`, hace antes un respaldo del estado actual, detiene bac
 | `DATABASE_URL` | Conexión de Prisma a MySQL |
 | `MYSQL_*` | Credenciales con las que Docker crea la base de datos (`MYSQL_HOST_PORT`: puerto en el host) |
 | `REDIS_URL` | Conexión a Redis |
-| `JWT_SECRET` | Secreto de firma de sesiones (mínimo 32 caracteres aleatorios) |
+| `JWT_SECRET` | Secreto de firma de sesiones (mínimo 32 caracteres aleatorios; se rechaza el marcador de `.env.example`) |
 | `JWT_EXPIRES_IN` | Duración de cada token (por ejemplo `8h`); se renueva con la actividad |
 | `SESSION_MAX_DAYS` | Límite absoluto de una sesión desde que se inició (por omisión 14) |
-| `COOKIE_SECURE` | `true` en producción con HTTPS |
+| `COOKIE_SECURE` | `true` con HTTPS; obligatorio con `NODE_ENV=production` (Docker ya lo fija) |
 | `CORS_ORIGINS` | Orígenes permitidos, separados por coma |
 | `STORAGE_PATH` | Carpeta de archivos (por defecto `../storage` desde `backend/`) |
 | `FILES_ACCEL_REDIRECT` | `true` cuando Nginx entrega los archivos |
 | `API_INTERNAL_URL` | URL del backend vista por el servidor de Next.js |
-| `PORT`, `FRONTEND_PORT`, `BACKEND_PORT`, `NGINX_PORT` | Puertos de cada servicio |
+| `PORT`, `FRONTEND_PORT`, `BACKEND_PORT`, `NGINX_PORT`, `NGINX_HTTPS_PORT` | Puertos de cada servicio |
 | `SEED_ADMIN_*` | Administrador inicial del seed (`SEED_ADMIN_USERNAME` es su número de empleado; contraseña de 12+ caracteres) |
 | `OBSERVE_APP_*` | Telemetría opcional de NestJS Observe (sin configurar no envía nada) |
 
@@ -314,8 +331,8 @@ Pide escribir `RESTAURAR`, hace antes un respaldo del estado actual, detiene bac
 | `npm run prisma:deploy` | Aplica migraciones existentes (producción) |
 | `npm run prisma:seed` | Carga catálogo, periodos y administrador inicial |
 | `npm run prisma:studio` | Explorador visual de la base de datos |
-| `npm --workspace=backend run test` | Pruebas unitarias del backend (123) |
-| `npm --workspace=backend run test:e2e` | Pruebas de punta a punta contra la base de pruebas (30, ver abajo) |
+| `npm --workspace=backend run test` | Pruebas unitarias del backend (131) |
+| `npm --workspace=backend run test:e2e` | Pruebas de punta a punta contra la base de pruebas (31, ver abajo) |
 | `bash scripts/respaldo.sh` | Respaldo de la base y de `storage/` (ver [respaldos](#servidor-debian-respaldos-automáticos)) |
 | `bash scripts/restaurar.sh --probar` | Prueba de restauración sin tocar la plataforma |
 | `npm --workspace=backend run lint` / `npm --workspace=frontend run lint` | Análisis estático |
@@ -380,7 +397,7 @@ Plataforma_UACH/
 
 ## Siguientes pasos
 
-- **Instalar en el servidor Debian** (4 GB): swap (ver [Servidor Debian: swap](#servidor-debian-swap-antes-de-instalar)), programar los respaldos con cron y probar la restauración (ver [respaldos](#servidor-debian-respaldos-automáticos)), HTTPS con `COOKIE_SECURE=true`.
+- **Instalar en el servidor Debian** (4 GB): swap (ver [Servidor Debian: swap](#servidor-debian-swap-antes-de-instalar)), programar los respaldos con cron y probar la restauración (ver [respaldos](#servidor-debian-respaldos-automáticos)), y colocar los certificados TLS (ver [HTTPS](#https-obligatorio-con-docker)): sin ellos Nginx no arranca.
 - **Cargar los datos oficiales:** materias de cada carrera, periodos y la importación de alumnos.
 - **Revisión jurídica** del aviso de privacidad (hoy es un borrador).
 - El resto de pendientes, con prioridad, está en [`docs/AVANCE.md` › Lo que falta](docs/AVANCE.md#lo-que-falta).

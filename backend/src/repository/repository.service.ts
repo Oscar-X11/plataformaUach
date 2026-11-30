@@ -9,6 +9,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ListResourcesQuery, ReviewResourceDto, UploadResourceDto } from './repository.dto';
 
 export const MAX_RESOURCE_BYTES = 25 * MB;
+/** Recursos sin revisar que puede tener cada autor a la vez (≈ 250 MB como máximo). */
+export const MAX_PENDING_PER_AUTHOR = 10;
 const PAGE_SIZE = 24;
 
 const RESOURCE_SELECT = {
@@ -87,6 +89,13 @@ export class RepositoryService {
     if (file && dto.url) throw new BadRequestException('Elige un archivo o un enlace, no ambos');
     const subject = await this.prisma.subject.findUnique({ where: { id: dto.subjectId }, select: { id: true } });
     if (!subject) throw new BadRequestException('La materia no existe');
+    // Sin este tope, una sola cuenta podría llenar el disco que comparten todos.
+    const pending = await this.prisma.resource.count({ where: { authorId: user.sub, status: 'PENDING' } });
+    if (pending >= MAX_PENDING_PER_AUTHOR) {
+      throw new ConflictException(
+        `Ya tienes ${MAX_PENDING_PER_AUTHOR} recursos esperando revisión. Podrás subir más cuando un administrador los revise.`,
+      );
+    }
 
     let content: Pick<Prisma.ResourceUncheckedCreateInput, 'fileUrl' | 'originalName' | 'mimeType' | 'size' | 'sha256' | 'url'>;
     if (file) {
@@ -114,7 +123,7 @@ export class RepositoryService {
   async review(resourceId: string, dto: ReviewResourceDto, admin: TokenPayload) {
     const resource = await this.prisma.resource.findUnique({
       where: { id: resourceId },
-      select: { authorId: true, title: true, status: true },
+      select: { authorId: true, title: true, status: true, fileUrl: true },
     });
     if (!resource) throw new NotFoundException('Recurso no encontrado');
     if (resource.status !== 'PENDING') throw new ConflictException('Este recurso ya se revisó');
@@ -122,14 +131,23 @@ export class RepositoryService {
       throw new BadRequestException('Explica al autor por qué se rechaza');
     }
 
-    const updated = await this.prisma.resource.update({
-      where: { id: resourceId },
+    // Condicionado a PENDING: si dos administradores revisan a la vez, solo cuenta uno.
+    // Al rechazar se borra el archivo (no se publicará y ocupa disco compartido);
+    // queda el registro con el motivo para que el autor lo vea.
+    const { count } = await this.prisma.resource.updateMany({
+      where: { id: resourceId, status: 'PENDING' },
       data: {
         status: dto.approve ? 'APPROVED' : 'REJECTED',
         reviewNote: dto.approve ? null : dto.note,
         reviewedById: admin.sub,
         reviewedAt: new Date(),
+        ...(dto.approve ? {} : { fileUrl: null }),
       },
+    });
+    if (!count) throw new ConflictException('Este recurso ya se revisó');
+    if (!dto.approve) await this.storage.remove(resource.fileUrl);
+    const updated = await this.prisma.resource.findUniqueOrThrow({
+      where: { id: resourceId },
       select: RESOURCE_SELECT,
     });
     await this.notifications.notify([resource.authorId], {

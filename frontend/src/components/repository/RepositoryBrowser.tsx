@@ -152,6 +152,8 @@ function ResourceCard({
   const [busy, setBusy] = useState(false);
   const preview = previewFor(item);
   const openHref = item.fileUrl ? fileHref(item.fileUrl) : (item.url ?? "#");
+  // Al rechazar un recurso con archivo, el servidor borra el archivo: no hay nada que abrir.
+  const fileRemoved = !item.fileUrl && !item.url;
   let host = "enlace";
   try {
     host = new URL(item.url ?? "").hostname;
@@ -205,18 +207,21 @@ function ResourceCard({
         )}
       </div>
       <p className="mt-auto text-xs text-uach-ink/75">
-        {item.author.fullName} · {formatRelative(item.createdAt, now)} · {item.fileUrl ? formatBytes(item.size ?? 0) : host}
+        {item.author.fullName} · {formatRelative(item.createdAt, now)} ·{" "}
+        {fileRemoved ? "archivo eliminado" : item.fileUrl ? formatBytes(item.size ?? 0) : host}
       </p>
       <div className="flex flex-wrap gap-2">
-        {preview && <PreviewButton source={preview} title={item.title} openHref={openHref} />}
-        <a href={openHref} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
-          {item.fileUrl ? (
-            <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-          ) : (
-            <ExternalLink className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-          )}
-          Abrir
-        </a>
+        {preview && !fileRemoved && <PreviewButton source={preview} title={item.title} openHref={openHref} />}
+        {!fileRemoved && (
+          <a href={openHref} target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
+            {item.fileUrl ? (
+              <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            ) : (
+              <ExternalLink className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            )}
+            Abrir
+          </a>
+        )}
         {view === "review" && (
           <>
             <button type="button" disabled={busy} onClick={() => review(true)} className={BTN_PRIMARY}>
