@@ -25,7 +25,7 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 - `AVANCE.md` corregido: Fase 4 marcada como completa (lo que queda es opcional), «registro» ahora es «primer acceso», `ModulePending` sin uso, respaldos en 🔄 (faltan cron y disco en el servidor).
 - Commit `d08f78a` (respaldos automáticos, prueba de restauración y AVANCE al día), subido a `origin/master`.
 - **Auditoría de seguridad completa** (skill `security-audit`, perfil standard, commit `e442943`). Fue solo de lectura: no se ejecutó código porque en Windows no hay sandbox aislado. Hubo 22 unidades de cobertura en 4 olas, y el crítico final quedó sin huecos. Salieron **0 hallazgos confirmados y 10 hipótesis `needs_validation`**, todas verificadas de forma independiente. Los resultados están fuera del repositorio, en `~/security-audit-skill/Plataforma_UACH/run-1/` (`REPORT.md`, `NEEDS-VALIDATION.md`, `findings.json`). La auditoría en sí no modificó código.
-- **Correcciones de la auditoría** (commit `b57e5e0`, sin subir a `origin`). Están las 10 hipótesis más el `JWT_SECRET` de ejemplo:
+- **Correcciones de la auditoría** (commit `b57e5e0`, subido a `origin/master`). Están las 10 hipótesis más el `JWT_SECRET` de ejemplo:
   - **Contraseña inicial de alumnos importados:** ahora es aleatoria (`generateTemporaryPassword`, unos 59 bits) y se entrega en el CSV de credenciales. Se quitó la fórmula matrícula + nombre (backend, texto de la importación y backend simulado).
   - **Periodo cerrado:** ya no se pueden borrar tareas ni cuestionarios, iniciar intentos nuevos ni guardar o enviar respuestas (`assertTermOpen`). Un intento que vence después del cierre se cierra con lo guardado antes.
   - **Cierre de cuestionarios:** el límite de cada intento es el que se fijó al empezar o el cierre actual, lo que llegue antes (`effectiveDeadline`). Si el docente adelanta o agrega la fecha de cierre, los intentos en curso también se cierran. Las claves `AFTER_CLOSE` se muestran hasta 30 s después del cierre.
@@ -57,7 +57,6 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 - Si ya se importaron alumnos con la fórmula anterior y siguen sin entrar, hay que resetear sus contraseñas desde la administración.
 
 ### Pendiente
-- Subir el commit `b57e5e0` a `origin/master` cuando se revise.
 - En el servidor: conseguir el certificado TLS (Let's Encrypt o el de la universidad) y colocarlo en `nginx/certs/`.
 - En el servidor: montar el disco de respaldos, `apt install rsync`, programar el cron y correr `--probar`.
 - El resto sigue igual que el 2026-11-25 (prueba a mano, instalación, datos reales).
