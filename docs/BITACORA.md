@@ -23,13 +23,13 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 - Pruebas en un contenedor Linux: dos respaldos seguidos (enlaces duros comprobados), `--probar` contra la base local (27 tablas, 564 usuarios), rotación con fechas simuladas, rechazo del mismo disco, y restauración real en un MySQL desechable (base, archivos, borrado de lo que sobra y permisos del usuario de la app). La base de desarrollo y `storage/` no se tocaron.
 - README: sección «Servidor Debian: respaldos automáticos» (cron, probar y restaurar), scripts nuevos en la tabla y número de pruebas corregido (123 unitarias y 30 e2e; decía 110 y 23).
 - `AVANCE.md` corregido: Fase 4 marcada como completa (lo que queda es opcional), «registro» ahora es «primer acceso», `ModulePending` sin uso, respaldos en 🔄 (faltan cron y disco en el servidor).
+- Commit `d08f78a` (respaldos automáticos, prueba de restauración y AVANCE al día), subido a `origin/master`.
 
 ### Importante
 - Los respaldos guardan hashes de contraseñas y datos de alumnos: la carpeta se crea con permisos `700`/`600`. El disco de respaldos debe estar en el servidor o en un lugar igual de protegido.
 - Hacer `restaurar.sh --probar` al instalar y luego una vez al mes.
 
 ### Pendiente
-- Commit de los scripts y la documentación.
 - En el servidor: montar el disco de respaldos, `apt install rsync`, programar el cron y correr `--probar`.
 - El resto sigue igual que el 2026-11-25 (prueba a mano, instalación, datos reales).
 
