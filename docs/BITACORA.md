@@ -42,6 +42,7 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
   - Frontend: `AccountImport.tsx` (antes `StudentImport.tsx`) sirve para los dos. Backend simulado actualizado.
   - Pruebas: 135 unitarias y 32 e2e pasan (nuevas: reglas de docentes, servicio y flujo completo con login).
   - El Excel de docentes que se probó no traía fila de encabezados y se rechazaba. Ahora la fila de encabezados es **opcional** (alumnos y docentes): si ninguna celda de la fila 1 es un encabezado conocido, se toman las columnas en orden (número, nombre, ap_pat, ap_mat) desde la fila 1. Con `docentes02.xlsx`: 81 filas, 80 nuevas, 1 ya existente y 0 errores.
+  - Los nombres en MAYÚSCULAS (o minúsculas) se pasan a formato normal al importar (`properName`): «TERESA DE JESUS SANTIAGO» → «Teresa de Jesus Santiago», con las partículas de, del, la, las, los, y en minúscula. Un nombre ya capitalizado se respeta. Los acentos que no trae el Excel no se agregan.
 
 ### Pendiente
 - Que el amigo corra `instalar-servidor.sh` en `sistemas` (guía: `docs/INSTALACION_SERVIDOR.md`).

@@ -49,6 +49,30 @@ const plain = (value: string) =>
     .toLowerCase()
     .replace(/[^a-z]/g, '');
 
+/** Partículas que van en minúscula dentro de un nombre: «Teresa de Jesús», «Juan de la Cruz». */
+const PARTICLES = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'van', 'von', 'di', 'da']);
+
+/**
+ * «JESÚS RAÚL DE LA CRUZ» → «Jesús Raúl de la Cruz». Solo cambia los nombres
+ * escritos todo en mayúsculas o todo en minúsculas; uno ya capitalizado
+ * («María McDonald») se respeta tal cual.
+ */
+export function properName(value: string) {
+  const upper = value.toLocaleUpperCase('es-MX');
+  const lower = value.toLocaleLowerCase('es-MX');
+  if (value !== upper && value !== lower) return value;
+  const capitalize = (part: string) => part.charAt(0).toLocaleUpperCase('es-MX') + part.slice(1);
+  return lower
+    .split(' ')
+    .map((word, i) =>
+      i > 0 && PARTICLES.has(word)
+        ? word
+        : // «maría-josé» → «María-José», «o'brien» → «O'Brien»
+          word.split(/(?<=[-'’])/).map(capitalize).join(''),
+    )
+    .join(' ');
+}
+
 // Contraseña inicial: users.service la fija y se entrega en el CSV de
 // credenciales. DEMOSTRACIÓN (temporal): hoy es la matrícula o el número de
 // empleado; antes de usar la plataforma con personas reales debe volver a ser
@@ -67,7 +91,7 @@ function prepareRows(rows: (NameColumns & { id: string })[], rules: IdRules): Im
   const seen = new Map<string, number>();
   return rows.map((row) => {
     const username = row.id;
-    const fullName = [row.nombre, row.apPat, row.apMat].map(collapse).filter(Boolean).join(' ');
+    const fullName = properName([row.nombre, row.apPat, row.apMat].map(collapse).filter(Boolean).join(' '));
     const base = { line: row.line, username, fullName };
     const fail = (error: string): ImportRow => ({ ...base, status: 'error', error });
 

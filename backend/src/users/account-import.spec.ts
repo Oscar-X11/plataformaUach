@@ -3,7 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { SessionStateService } from '../auth/session-state.service';
 import { PrismaService } from '../database/prisma.service';
 import { ImportStudentRowDto, ImportTeacherRowDto } from './dto/users.dto';
-import { prepareStudentRows, prepareTeacherRows } from './account-import';
+import { prepareStudentRows, prepareTeacherRows, properName } from './account-import';
 import { UsersService } from './users.service';
 
 jest.mock('bcrypt', () => ({
@@ -17,6 +17,24 @@ const row = (line: number, matricula: string, nombre = 'Oscar', apPat = 'Pérez'
   nombre,
   apPat,
   apMat,
+});
+
+describe('properName', () => {
+  it('pasa a formato normal los nombres en mayúsculas o minúsculas, con acentos y partículas', () => {
+    expect(properName('JESÚS RAÚL CRUZ CAMACHO')).toBe('Jesús Raúl Cruz Camacho');
+    expect(properName('TERESA DE JESUS SANTIAGO MOLINA')).toBe('Teresa de Jesus Santiago Molina');
+    expect(properName('JUAN DE LA CRUZ Y SOTO')).toBe('Juan de la Cruz y Soto');
+    expect(properName('maría-josé ñúñez')).toBe('María-José Ñúñez');
+    expect(properName("PATRICK O'BRIEN")).toBe("Patrick O'Brien");
+  });
+
+  it('la primera palabra siempre lleva mayúscula, aunque sea partícula', () => {
+    expect(properName('DE LA O RUIZ')).toBe('De la O Ruiz');
+  });
+
+  it('respeta un nombre que ya viene capitalizado', () => {
+    expect(properName('María McDonald de León')).toBe('María McDonald de León');
+  });
 });
 
 describe('prepareStudentRows', () => {
@@ -51,6 +69,11 @@ describe('prepareTeacherRows', () => {
   it('pasa el número de empleado a mayúsculas, como al iniciar sesión', () => {
     const [result] = prepareTeacherRows([teacher(2, ' d-1001 ')]);
     expect(result).toEqual({ line: 2, username: 'D-1001', fullName: 'Laura Ríos', status: 'new' });
+  });
+
+  it('convierte a formato normal el nombre que viene en mayúsculas', () => {
+    const [result] = prepareTeacherRows([teacher(1, '106', 'DINORAHT MONSSERRAT', 'ORTEGA', 'MORENO')]);
+    expect(result.fullName).toBe('Dinoraht Monsserrat Ortega Moreno');
   });
 
   it('señala números inválidos, datos faltantes y repetidos (sin importar mayúsculas)', () => {
