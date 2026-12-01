@@ -2,8 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { SessionStateService } from '../auth/session-state.service';
 import { PrismaService } from '../database/prisma.service';
-import { ImportStudentRowDto } from './dto/users.dto';
-import { prepareStudentRows } from './student-import';
+import { ImportStudentRowDto, ImportTeacherRowDto } from './dto/users.dto';
+import { prepareStudentRows, prepareTeacherRows } from './account-import';
 import { UsersService } from './users.service';
 
 jest.mock('bcrypt', () => ({
@@ -36,6 +36,36 @@ describe('prepareStudentRows', () => {
     ]);
     expect(results.map((r) => r.status)).toEqual(['error', 'error', 'error', 'error', 'new', 'error']);
     expect(results[5].error).toContain('fila 6');
+  });
+});
+
+const teacher = (line: number, numeroEmpleado: string, nombre = 'Laura', apPat = 'Ríos', apMat = ''): ImportTeacherRowDto => ({
+  line,
+  numeroEmpleado,
+  nombre,
+  apPat,
+  apMat,
+});
+
+describe('prepareTeacherRows', () => {
+  it('pasa el número de empleado a mayúsculas, como al iniciar sesión', () => {
+    const [result] = prepareTeacherRows([teacher(2, ' d-1001 ')]);
+    expect(result).toEqual({ line: 2, username: 'D-1001', fullName: 'Laura Ríos', status: 'new' });
+  });
+
+  it('señala números inválidos, datos faltantes y repetidos (sin importar mayúsculas)', () => {
+    const results = prepareTeacherRows([
+      teacher(2, ''),
+      teacher(3, 'D 1001'),
+      teacher(4, 'AB'),
+      teacher(5, 'D1002', ''),
+      teacher(6, 'D1003', 'Laura', ''),
+      teacher(7, 'd1004'),
+      teacher(8, 'D1004'),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['error', 'error', 'error', 'error', 'error', 'new', 'error']);
+    expect(results[0].error).toBe('Falta el número de empleado');
+    expect(results[6].error).toContain('fila 7');
   });
 });
 
@@ -104,5 +134,45 @@ describe('UsersService.importStudents', () => {
     findMany.mockResolvedValue([]);
     const rows = Array.from({ length: 101 }, (_, i) => row(i + 2, String(500000000 + i)));
     await expect(service.importStudents({ rows })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('UsersService.importTeachers', () => {
+  const findMany = jest.fn();
+  const createMany = jest.fn();
+  const service = new UsersService({
+    user: { findMany, createMany },
+  } as unknown as PrismaService, { forget: jest.fn() } as unknown as SessionStateService);
+
+  beforeEach(() => {
+    findMany.mockReset().mockResolvedValue([{ username: 'D1002' }]);
+    createMany.mockReset().mockResolvedValue({ count: 1 });
+  });
+
+  it('la vista previa marca los que ya tienen cuenta y no crea nada', async () => {
+    const result = await service.importTeachers({ rows: [teacher(2, 'D1001'), teacher(3, 'd1002')], dryRun: true });
+    expect(result.summary).toEqual({ new: 1, created: 0, exists: 1, errors: 0 });
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('crea docentes sin carrera, con cambio de contraseña obligatorio', async () => {
+    const result = await service.importTeachers({ rows: [teacher(2, 'D1001'), teacher(3, 'D1002')] });
+    expect(result.summary).toEqual({ new: 0, created: 1, exists: 1, errors: 0 });
+    // DEMOSTRACIÓN (temporal): la contraseña inicial es el número de empleado.
+    expect(result.rows[0].initialPassword).toBe('D1001');
+    expect(createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          username: 'D1001',
+          fullName: 'Laura Ríos',
+          role: 'TEACHER',
+          passwordHash: 'hash:D1001',
+          mustChangePassword: true,
+          careerId: null,
+          facultyId: null,
+        },
+      ],
+      skipDuplicates: true,
+    });
   });
 });

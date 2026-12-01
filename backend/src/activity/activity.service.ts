@@ -17,6 +17,7 @@ export type ActivityAction =
   | 'USER_STATUS'
   | 'PASSWORD_RESET'
   | 'STUDENTS_IMPORTED'
+  | 'TEACHERS_IMPORTED'
   | 'COURSE_CREATED'
   | 'COURSE_COPIED'
   | 'COURSE_JOINED'

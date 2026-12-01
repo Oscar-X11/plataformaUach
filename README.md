@@ -37,7 +37,7 @@ Documentación:
 | --- | --- |
 | Alumnos | Unirse a clases con código, ver avisos y material, entregar tareas con archivos, responder cuestionarios y encuestas, ver su progreso, calificaciones y calificación final, calendario, repositorio y grupos de estudio. |
 | Docentes | Crear clases por carrera y cuatrimestre/semestre, publicar avisos y material, crear tareas con rúbrica y condiciones de acceso, cuestionarios con calificación automática, calificar, ajustar pesos, seguir el avance (alumnos en riesgo, entregas duplicadas) y reutilizar una clase en otro periodo. |
-| Administración | Importar alumnos desde Excel, dar de alta al personal, restablecer contraseñas, gestionar niveles, carreras, materias (con su calificación aprobatoria), periodos y clases; reportes y bitácora de actividad. |
+| Administración | Importar alumnos y docentes desde Excel, dar de alta al personal, restablecer contraseñas, gestionar niveles, carreras, materias (con su calificación aprobatoria), periodos y clases; reportes y bitácora de actividad. |
 | Todos | Búsqueda global (Ctrl+K), notificaciones, perfil con foto, centro de ayuda, aviso de privacidad e instalación como app en el celular. |
 
 Reglas académicas: licenciaturas e ingenierías son **cuatrimestrales** y aprueban con **7**; la preparatoria es **semestral** y aprueba con **6** (editable en Carreras). La final es el promedio ponderado de tareas y cuestionarios (60/40 por omisión, cambiable por clase). Con el periodo cerrado, las calificaciones quedan bloqueadas.
@@ -91,6 +91,7 @@ Reglas académicas: licenciaturas e ingenierías son **cuatrimestrales** y aprue
 | GET · POST · DELETE | `/profile` · `/profile/avatar` | Autenticado | Perfil y foto (multipart `file`) |
 | GET · POST | `/users` | Administrador | Buscar usuarios; alta de personal con contraseña temporal |
 | POST | `/users/import-students` | Administrador | Importar alumnos desde Excel (`dryRun: true` = vista previa; hasta 100 por petición) |
+| POST | `/users/import-teachers` | Administrador | Importar docentes desde Excel (`numero_empleado, nombre, ap_pat, ap_mat`; igual que los alumnos, sin carrera) |
 | PATCH | `/users/career` · `/users/:id/status` | Administrador | Carrera en bloque; activar, desactivar o egresar |
 | POST | `/users/:id/reset-password` | Administrador | Contraseña temporal |
 | GET | `/dashboard/student` · `/teacher` · `/admin` | Según el rol | Pantalla de inicio (sin actividades bloqueadas para el alumno) |

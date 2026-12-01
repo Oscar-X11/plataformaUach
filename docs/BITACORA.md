@@ -34,6 +34,14 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 ### Importante
 - **Antes de usarla con alumnos reales** hay que volver a `generateTemporaryPassword()` y restablecer la contraseña de los alumnos importados durante la demostración que no la hayan cambiado.
 
+- **Importar docentes desde Excel** (Administración › Usuarios › «Importar docentes»):
+  - Columnas `numero_empleado, nombre, ap_pat, ap_mat` (también acepta `num_empleado`, `no_empleado`, `empleado`); el número se guarda en mayúsculas, como al iniciar sesión.
+  - Mismo flujo que los alumnos: vista previa, se omiten los que ya tienen cuenta y las filas con errores, lotes de 100 y CSV de credenciales. Sin carrera.
+  - Demostración: contraseña inicial = número de empleado, con cambio obligatorio al entrar.
+  - Backend: `POST /users/import-teachers`; la lógica de alumnos y docentes quedó en `importAccounts` y `account-import.ts` (antes `student-import.ts`). Acción de bitácora `TEACHERS_IMPORTED`.
+  - Frontend: `AccountImport.tsx` (antes `StudentImport.tsx`) sirve para los dos. Backend simulado actualizado.
+  - Pruebas: 135 unitarias y 32 e2e pasan (nuevas: reglas de docentes, servicio y flujo completo con login).
+
 ### Pendiente
 - Que el amigo corra `instalar-servidor.sh` en `sistemas` (guía: `docs/INSTALACION_SERVIDOR.md`).
 - Opcional: cambiar la rama por omisión de GitHub a `master` (o borrar `main`).

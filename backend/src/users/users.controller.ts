@@ -1,7 +1,14 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { Roles } from '../common/decorators/roles.decorator';
 import type { AuthenticatedRequest } from '../common/types/auth-request';
-import { AssignCareerDto, CreateStaffDto, ImportStudentsDto, ListUsersQuery, UpdateStatusDto } from './dto/users.dto';
+import {
+  AssignCareerDto,
+  CreateStaffDto,
+  ImportStudentsDto,
+  ImportTeachersDto,
+  ListUsersQuery,
+  UpdateStatusDto,
+} from './dto/users.dto';
 import { ActivityService } from '../activity/activity.service';
 import { UsersService } from './users.service';
 
@@ -47,6 +54,22 @@ export class UsersController {
         userId: user.sub,
         action: 'STUDENTS_IMPORTED',
         summary: `Importó ${created} ${created === 1 ? 'alumno' : 'alumnos'} desde Excel`,
+      });
+    }
+    return result;
+  }
+
+  /** Importa docentes desde el Excel (vista previa con dryRun: true). */
+  @HttpCode(200)
+  @Post('import-teachers')
+  async importTeachers(@Body() dto: ImportTeachersDto, @Req() { user }: AuthenticatedRequest) {
+    const result = await this.users.importTeachers(dto);
+    const created = result.rows.filter((row) => row.status === 'created').length;
+    if (!dto.dryRun && created > 0) {
+      this.activity.log({
+        userId: user.sub,
+        action: 'TEACHERS_IMPORTED',
+        summary: `Importó ${created} ${created === 1 ? 'docente' : 'docentes'} desde Excel`,
       });
     }
     return result;

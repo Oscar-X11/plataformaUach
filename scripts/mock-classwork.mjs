@@ -552,35 +552,46 @@ export function createClasswork(ctx) {
       send(res, 201, { user: adminRow(created), temporaryPassword });
     }],
     // Mismas reglas que backend/src/users/student-import.ts
-    ["POST", /^\/users\/import-students$/, async (req, res, _p, user) => {
+    ["POST", /^\/users\/import-(students|teachers)$/, async (req, res, [kind], user) => {
       if (user.role !== "ADMIN") return forbidden(res);
+      const students = kind === "students";
       const body = await readJson(req);
-      if (!Array.isArray(body.rows) || body.rows.length === 0) return bad(res, ["El archivo no tiene alumnos"]);
+      if (!Array.isArray(body.rows) || body.rows.length === 0) {
+        return bad(res, [students ? "El archivo no tiene alumnos" : "El archivo no tiene docentes"]);
+      }
       const collapse = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
-      const plain = (v) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+      const plain = (v) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
       const seen = new Map();
       const rows = body.rows.map((row) => {
-        const username = collapse(row.matricula);
+        const username = students ? collapse(row.matricula) : collapse(row.numeroEmpleado).toUpperCase();
         const nombre = collapse(row.nombre);
         const fullName = [nombre, collapse(row.apPat), collapse(row.apMat)].filter(Boolean).join(" ");
         const base = { line: row.line, username, fullName };
         const fail = (error) => ({ ...base, status: "error", error });
-        if (!username) return fail("Falta la matrícula");
-        if (!/^\d{3,30}$/.test(username)) return fail("La matrícula solo debe tener números");
+        if (!username) return fail(students ? "Falta la matrícula" : "Falta el número de empleado");
+        if (students && !/^\d{3,30}$/.test(username)) return fail("La matrícula solo debe tener números");
+        if (!students && !/^[A-Z0-9-]{3,30}$/.test(username)) {
+          return fail("El número de empleado solo admite letras, números y guiones (3 a 30)");
+        }
         if (!nombre) return fail("Falta el nombre");
         if (!plain(nombre.split(" ")[0])) return fail("El nombre no tiene letras válidas");
         if (!collapse(row.apPat)) return fail("Falta el apellido paterno");
-        if (seen.has(username)) return fail(`Matrícula repetida (ya aparece en la fila ${seen.get(username)})`);
+        if (seen.has(username)) {
+          return fail(`${students ? "Matrícula repetida" : "Número de empleado repetido"} (ya aparece en la fila ${seen.get(username)})`);
+        }
         seen.set(username, row.line);
         if (users.has(username)) return { ...base, status: "exists" };
         return { ...base, status: "new", nombre };
       });
       const toCreate = rows.filter((row) => row.status === "new");
-      if (!body.dryRun && toCreate.length > 100) return bad(res, "Importa como máximo 100 alumnos por petición");
+      if (!body.dryRun && toCreate.length > 100) {
+        return bad(res, `Importa como máximo 100 ${students ? "alumnos" : "docentes"} por petición`);
+      }
       for (const row of rows) {
         if (row.status === "new" && !body.dryRun) {
-          row.initialPassword = row.username; // Demostración: contraseña inicial = matrícula.
-          const created = { id: randomUUID(), username: row.username, fullName: row.fullName, role: "STUDENT", status: "ACTIVE", mustChangePassword: true, avatarUrl: null, facultyId: null, careerId: null, createdAt: new Date().toISOString() };
+          // Demostración: contraseña inicial = matrícula o número de empleado.
+          row.initialPassword = row.username;
+          const created = { id: randomUUID(), username: row.username, fullName: row.fullName, role: students ? "STUDENT" : "TEACHER", status: "ACTIVE", mustChangePassword: true, avatarUrl: null, facultyId: null, careerId: null, createdAt: new Date().toISOString() };
           users.set(row.username, { password: row.initialPassword, user: created });
           row.status = "created";
         }

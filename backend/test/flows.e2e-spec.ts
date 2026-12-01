@@ -82,6 +82,30 @@ describe('Flujos principales (e2e)', () => {
       .expect(200);
   });
 
+  it('los docentes también se importan desde Excel y entran con su número de empleado', async () => {
+    const rows = [
+      { line: 2, numeroEmpleado: 'd-imp-01', nombre: 'Laura', apPat: 'Ríos', apMat: '' },
+      { line: 3, numeroEmpleado: TEACHER.username, nombre: 'Ya', apPat: 'Existe', apMat: '' },
+      { line: 4, numeroEmpleado: 'D IMP', nombre: 'Mal', apPat: 'Número', apMat: '' },
+    ];
+    const preview = await admin.post('/users/import-teachers').send({ rows, dryRun: true }).expect(200);
+    expect(preview.body.summary).toEqual({ new: 1, created: 0, exists: 1, errors: 1 });
+
+    const imported = await admin.post('/users/import-teachers').send({ rows }).expect(200);
+    expect(imported.body.summary).toMatchObject({ created: 1 });
+    const created = imported.body.rows.find((row: { status: string }) => row.status === 'created');
+    // DEMOSTRACIÓN (temporal): la contraseña inicial es el número de empleado.
+    expect(created).toMatchObject({ username: 'D-IMP-01', initialPassword: 'D-IMP-01' });
+
+    const imp = request.agent(app.getHttpServer());
+    const login = await imp.post('/auth/login').send({ username: 'd-imp-01', password: 'D-IMP-01' }).expect(200);
+    expect(login.body.user).toMatchObject({ role: 'TEACHER', mustChangePassword: true });
+    await imp.get('/courses').expect(403);
+
+    // Solo el administrador importa.
+    await student.post('/users/import-teachers').send({ rows }).expect(403);
+  });
+
   it('el docente crea una clase por carrera y cuatrimestre, y el alumno se une', async () => {
     const course = await teacher
       .post('/courses')

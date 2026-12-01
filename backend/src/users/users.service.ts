@@ -15,9 +15,10 @@ import {
   CreateStaffDto,
   IMPORT_CREATE_MAX,
   ImportStudentsDto,
+  ImportTeachersDto,
   ListUsersQuery,
 } from './dto/users.dto';
-import { prepareStudentRows, summarize } from './student-import';
+import { type ImportRow, prepareStudentRows, prepareTeacherRows, summarize } from './account-import';
 
 // Sin caracteres que se confunden al dictarlos (0/o, 1/l/i).
 const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -115,9 +116,21 @@ export class UsersService {
    * se sobrescribe la contraseña de alguien que ya entró.
    */
   async importStudents(dto: ImportStudentsDto) {
-    const rows = prepareStudentRows(dto.rows);
     const career = dto.careerId ? await this.findCareer(dto.careerId) : null;
+    return this.importAccounts(prepareStudentRows(dto.rows), dto.dryRun, 'STUDENT', career);
+  }
 
+  /** Alta masiva de docentes desde Excel; mismas reglas que los alumnos, sin carrera. */
+  importTeachers(dto: ImportTeachersDto) {
+    return this.importAccounts(prepareTeacherRows(dto.rows), dto.dryRun, 'TEACHER', null);
+  }
+
+  private async importAccounts(
+    rows: ImportRow[],
+    dryRun: boolean | undefined,
+    role: 'STUDENT' | 'TEACHER',
+    career: { id: string; facultyId: string } | null,
+  ) {
     const candidates = rows.filter((row) => row.status === 'new').map((row) => row.username);
     if (candidates.length) {
       const existing = await this.prisma.user.findMany({
@@ -131,15 +144,16 @@ export class UsersService {
     }
 
     const toCreate = rows.filter((row) => row.status === 'new');
-    if (dto.dryRun || toCreate.length === 0) return { rows, summary: summarize(rows) };
+    if (dryRun || toCreate.length === 0) return { rows, summary: summarize(rows) };
 
     if (toCreate.length > IMPORT_CREATE_MAX) {
-      throw new BadRequestException(`Importa como máximo ${IMPORT_CREATE_MAX} alumnos por petición`);
+      const who = role === 'STUDENT' ? 'alumnos' : 'docentes';
+      throw new BadRequestException(`Importa como máximo ${IMPORT_CREATE_MAX} ${who} por petición`);
     }
 
-    // DEMOSTRACIÓN (temporal): la contraseña inicial es la matrícula, para poder
-    // presentar la plataforma sin repartir credenciales. Es adivinable por
-    // docentes y compañeros: ANTES DE USARLA CON ALUMNOS REALES hay que volver a
+    // DEMOSTRACIÓN (temporal): la contraseña inicial es la matrícula o el número
+    // de empleado, para poder presentar la plataforma sin repartir credenciales.
+    // Es adivinable: ANTES DE USARLA CON PERSONAS REALES hay que volver a
     // `generateTemporaryPassword()` (ver docs/AVANCE.md, «Lo que falta»).
     const data = await Promise.all(
       toCreate.map(async (row) => {
@@ -147,7 +161,7 @@ export class UsersService {
         return {
           username: row.username,
           fullName: row.fullName,
-          role: 'STUDENT' as const,
+          role,
           passwordHash: await bcrypt.hash(row.initialPassword, BCRYPT_ROUNDS),
           mustChangePassword: true,
           careerId: career?.id ?? null,
@@ -155,7 +169,7 @@ export class UsersService {
         };
       }),
     );
-    // skipDuplicates por si otra importación creó la misma matrícula al mismo tiempo.
+    // skipDuplicates por si otra importación creó la misma cuenta al mismo tiempo.
     await this.prisma.user.createMany({ data, skipDuplicates: true });
     for (const row of toCreate) row.status = 'created';
 

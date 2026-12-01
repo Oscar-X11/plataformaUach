@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, FileSpreadsheet, GraduationCap, KeyRound, LoaderCircle, Search, UserPlus, X } from "lucide-react";
 import { CareerSelect } from "@/components/admin/CareerSelect";
-import { StudentImport } from "@/components/admin/StudentImport";
+import { AccountImport, type ImportKind } from "@/components/admin/AccountImport";
 import { CARD } from "@/components/dashboard/tone";
 import { FormAlert } from "@/components/ui/form";
 import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, INPUT } from "@/components/ui/styles";
@@ -86,7 +86,7 @@ function CreateStaffForm({ onCreated, onCancel }: { onCreated: (row: AdminUserRo
   return (
     <form onSubmit={submit} noValidate className={`${CARD} space-y-4 p-5`}>
       <h2 className="text-base font-semibold text-uach-ink">Alta de personal</h2>
-      <p className="text-sm text-uach-ink/75">Para los alumnos usa «Importar alumnos» (desde Excel).</p>
+      <p className="text-sm text-uach-ink/75">Para dar de alta a muchos a la vez usa «Importar alumnos» o «Importar docentes» (desde Excel).</p>
       {error && <FormAlert message={error} />}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
         <div>
@@ -123,7 +123,7 @@ export function UsersAdmin({ currentUserId, initialSearch = "" }: { currentUserI
   const [data, setData] = useState<AdminUserPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<ImportKind | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ user: { fullName: string; username: string }; password: string } | null>(null);
   const [careers, setCareers] = useState<CareerOption[]>([]);
@@ -232,7 +232,7 @@ export function UsersAdmin({ currentUserId, initialSearch = "" }: { currentUserI
       {secret && <TemporaryPassword user={secret.user} password={secret.password} onClose={() => setSecret(null)} />}
 
       {importing ? (
-        <StudentImport careers={careers} onClose={() => setImporting(false)} onImported={load} />
+        <AccountImport kind={importing} careers={careers} onClose={() => setImporting(null)} onImported={load} />
       ) : creating ? (
         <CreateStaffForm
           onCancel={() => setCreating(false)}
@@ -243,8 +243,8 @@ export function UsersAdmin({ currentUserId, initialSearch = "" }: { currentUserI
           }}
         />
       ) : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative flex-1 sm:min-w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-uach-soft" aria-hidden />
             <label htmlFor="user-search" className="sr-only">Buscar por nombre, matrícula o número de empleado</label>
             <input
@@ -286,9 +286,13 @@ export function UsersAdmin({ currentUserId, initialSearch = "" }: { currentUserI
             extraOptions={[{ value: "none", label: "Alumnos sin carrera" }]}
             className="h-11 sm:w-56"
           />
-          <button type="button" onClick={() => setImporting(true)} className={BTN_SECONDARY}>
+          <button type="button" onClick={() => setImporting("students")} className={BTN_SECONDARY}>
             <FileSpreadsheet className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             Importar alumnos
+          </button>
+          <button type="button" onClick={() => setImporting("teachers")} className={BTN_SECONDARY}>
+            <FileSpreadsheet className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            Importar docentes
           </button>
           <button type="button" onClick={() => setCreating(true)} className={BTN_PRIMARY}>
             <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden />

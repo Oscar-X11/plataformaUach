@@ -61,7 +61,7 @@ export class AssignCareerDto {
   careerId!: string | null;
 }
 
-/** Alta de personal. Los alumnos se registran solos con su matrícula. */
+/** Alta de personal uno por uno. Los alumnos y docentes en bloque se importan desde Excel. */
 export class CreateStaffDto {
   /** Número de empleado. */
   @UsernameField()
@@ -123,6 +123,43 @@ export class ImportStudentsDto {
   @IsOptional()
   @IsUUID('all', { message: 'Selecciona una carrera' })
   careerId?: string;
+}
+
+/** Una fila del Excel de docentes. Igual que la de alumnos, con número de empleado. */
+export class ImportTeacherRowDto {
+  @IsInt()
+  @Min(1)
+  line!: number;
+
+  @IsString()
+  @MaxLength(100)
+  numeroEmpleado!: string;
+
+  @IsString()
+  @MaxLength(100)
+  nombre!: string;
+
+  @IsString()
+  @MaxLength(100)
+  apPat!: string;
+
+  @IsString()
+  @MaxLength(100)
+  apMat!: string;
+}
+
+export class ImportTeachersDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'El archivo no tiene docentes' })
+  @ArrayMaxSize(IMPORT_PREVIEW_MAX, { message: `El archivo no puede tener más de ${IMPORT_PREVIEW_MAX} docentes` })
+  @ValidateNested({ each: true })
+  @Type(() => ImportTeacherRowDto)
+  rows!: ImportTeacherRowDto[];
+
+  /** true = solo revisar (vista previa); no crea nada. */
+  @IsOptional()
+  @IsBoolean()
+  dryRun?: boolean;
 }
 
 export class UpdateStatusDto {

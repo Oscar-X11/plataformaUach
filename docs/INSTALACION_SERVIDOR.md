@@ -2,7 +2,7 @@
 
 Guía para el **administrador del servidor**. Explica cómo instalar, actualizar y quitar la plataforma en un servidor Debian con Docker, publicada en internet con **Tailscale Funnel**.
 
-> Versión actual: **demostración**. La contraseña inicial de los alumnos importados es su matrícula. No se debe usar todavía con alumnos reales.
+> Versión actual: **demostración**. La contraseña inicial de los alumnos importados es su matrícula, y la de los docentes importados, su número de empleado. No se debe usar todavía con personas reales.
 
 ---
 
@@ -386,7 +386,7 @@ La swap creada con `--crear-swap` se queda. Para quitarla: `sudo swapoff /swapfi
 ## 13. Seguridad
 
 - **Con Funnel, la plataforma queda pública en internet.** Cualquiera con la dirección ve la pantalla de inicio de sesión. No hay registro abierto: solo entran las cuentas que crea el administrador.
-- **Versión de demostración:** la contraseña inicial de los alumnos importados es su **matrícula**, y la plataforma les pide cambiarla al entrar. Mientras sea demostración, no conviene importar alumnos reales.
+- **Versión de demostración:** la contraseña inicial de los alumnos importados es su **matrícula**, y la de los docentes importados, su **número de empleado**. La plataforma les pide cambiarla al entrar. Mientras sea demostración, no conviene importar personas reales.
 - `.env` tiene todas las contraseñas y el secreto de las sesiones: permisos `600`; no se versiona ni se comparte.
 - MySQL y Redis de la plataforma solo escuchan en `127.0.0.1`; no se alcanzan desde la red ni desde Tailscale.
 - Nginx (9443 y 9080) sí escucha en todas las interfaces del servidor. Si no se quiere que se alcance por la red local o por Tailscale sin pasar por Funnel, se puede bloquear con el firewall dejando solo `127.0.0.1`.

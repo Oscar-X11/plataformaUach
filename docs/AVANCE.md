@@ -20,7 +20,7 @@
 
 **Siguiente paso:** instalar la versión de demostración en el servidor para presentarla desde otros dispositivos, revisar a mano lo nuevo de las fases 3 y 4 y programar los respaldos.
 
-> **Versión de demostración:** la contraseña inicial de los alumnos importados es su **matrícula** (2026-12-01). Es adivinable por cualquiera que conozca la matrícula, así que **hay que volver a la contraseña aleatoria antes de usar la plataforma con alumnos reales** (ver [Lo que falta](#lo-que-falta), punto 1). Todo lo pendiente está en [Lo que falta](#lo-que-falta).
+> **Versión de demostración:** la contraseña inicial de los alumnos importados es su **matrícula**, y la de los docentes importados, su **número de empleado** (2026-12-01). Es adivinable por cualquiera que conozca esos números, así que **hay que volver a la contraseña aleatoria antes de usar la plataforma con personas reales** (ver [Lo que falta](#lo-que-falta), punto 1). Todo lo pendiente está en [Lo que falta](#lo-que-falta).
 
 ### Estado del entorno
 
@@ -28,7 +28,7 @@
 | --- | --- |
 | Base de datos MySQL | ✅ Local en Docker (puerto 3307), las 12 migraciones aplicadas (la última, `20261126120000_archivos_borrados_reportes_error`). Probada de punta a punta el 2026-11-25. |
 | Backend simulado (`npm run dev:demo`) | ✅ Permite recorrer las fases 1 y 2 sin base de datos. No incluye cuestionarios ni lo de las fases 3 y 4. |
-| Pruebas del backend | ✅ 131 unitarias y 31 e2e contra una base de pruebas aparte (cuentas, sesiones, clases, tareas, rúbricas, condiciones, cuestionarios, calificaciones, progreso, reutilizar, bitácora, búsqueda, permisos del administrador, validaciones del docente, revisión del repositorio, descargas con nombre original, liberar espacio de periodos, reportes de errores y las correcciones de la auditoría de seguridad). |
+| Pruebas del backend | ✅ 135 unitarias y 32 e2e contra una base de pruebas aparte (cuentas, sesiones, clases, tareas, rúbricas, condiciones, cuestionarios, calificaciones, progreso, reutilizar, bitácora, búsqueda, permisos del administrador, validaciones del docente, revisión del repositorio, descargas con nombre original, liberar espacio de periodos, reportes de errores y las correcciones de la auditoría de seguridad). |
 | Despliegue (Docker / servidor) | 🔄 Compose ajustado a un servidor de 4 GB (límites de memoria, MySQL afinado). Swap documentada en el README; `npm run docker:build` compila las imágenes de una en una y `npm run docker:up` arranca sin recompilar. Scripts de respaldo y restauración listos y probados (`scripts/respaldo.sh`, `scripts/restaurar.sh`). Con Docker solo se sirve por **HTTPS**: Nginx no arranca sin certificados en `nginx/certs/`. Falta instalarlo en el servidor Debian y programar los respaldos. |
 
 ---
@@ -61,7 +61,8 @@
 | 2026-11-25 | ✅ Reportes sin columna Promedio (no coincidía con la calificación real del libro). |
 | 2026-11-25 | ✅ Los archivos de un **periodo cerrado** se pueden borrar del disco desde Periodos («Liberar espacio», confirmando con la clave). Se conservan entregas, calificaciones y nombres de archivo; el repositorio no se toca. |
 | 2026-11-29 | ✅ Auditoría de seguridad: contraseña inicial aleatoria para los alumnos importados, HTTPS obligatorio con Docker, el logout cierra la sesión en todos los dispositivos y con el periodo cerrado no se borran actividades ni se responden cuestionarios. |
-| 2026-12-01 | 🔄 **Temporal, solo para la demostración:** la contraseña inicial de los alumnos importados vuelve a ser su matrícula (cambio obligatorio al entrar). Antes de usarla con alumnos reales se regresa a la aleatoria. |
+| 2026-12-01 | 🔄 **Temporal, solo para la demostración:** la contraseña inicial de los alumnos importados vuelve a ser su matrícula, y la de los docentes importados, su número de empleado (cambio obligatorio al entrar). Antes de usarla con personas reales se regresa a la aleatoria. |
+| 2026-12-01 | ✅ Los **docentes también se importan desde Excel** (`numero_empleado, nombre, ap_pat, ap_mat`), igual que los alumnos. El alta de personal uno por uno sigue para docentes sueltos y administradores. |
 | 2026-11-25 | ✅ **Errores para el administrador** dentro de la plataforma (no hay correo): fallas del servidor y de pantallas se registran solas y agrupadas; docentes y alumnos pueden «Reportar un problema». Se borran a los 90 días. |
 
 ---
@@ -134,7 +135,7 @@ Todos los entregables se probaron con el backend simulado y después con la base
 - ✅ Grupos de estudio con miembros y cupo (`/grupos-estudio`).
 - ✅ Lugar y horario del curso: texto libre del docente (salón, horario o enlace de reunión) en el encabezado del curso; los enlaces se abren con un clic. También en los grupos de estudio.
 - ✅ Reportes (`/administracion/reportes`): por curso (% entrega, sin calificar y alumnos en riesgo, con enlace al Seguimiento) y vista de alumnos en riesgo en varias clases; filtros por periodo y carrera, CSV de ambas vistas y aviso de que los números dependen del uso de la plataforma.
-- ✅ Administración: usuarios, panel con métricas y reportes.
+- ✅ Administración: usuarios (importar alumnos y docentes desde Excel, alta de personal), panel con métricas y reportes.
 - ✅ Carreras (`/administracion/carreras`, antes «Catálogos»): niveles → carreras → materias, con alta, edición y borrado (solo de lo que no se usa). En la web no se usa la palabra «facultad».
 - ✅ Periodos (`/administracion/periodos`): alta con fechas, periodo actual, cerrar y reabrir. Los cursos solo se crean en periodos abiertos.
 - ✅ Cursos (`/administracion/cursos`): búsqueda, filtro por periodo y cambiar el docente (con aviso al nuevo docente).
@@ -190,7 +191,7 @@ Las que siguen abiertas también están en [Lo que falta](#lo-que-falta).
 - 🔄 Respaldos automáticos: `scripts/respaldo.sh` (base con `mysqldump` + copia de `storage/` con enlaces duros, 14 diarios y 12 mensuales, se niega a respaldar en el mismo disco) y `scripts/restaurar.sh` (`--probar` sin tocar la plataforma, o restauración real con respaldo previo). Probados el 2026-11-29 en Linux contra la base local y un MySQL desechable. Falta programarlos con cron en el servidor.
 - ✅ Validaciones para evitar errores del docente: tareas sin entrega en el pasado ni apertura posterior a la entrega; con el periodo cerrado no se crean actividades ni se cambian rúbricas, puntos o pesos; confirmación al cambiar pesos.
 - ✅ Auditoría de seguridad completa (2026-11-29) y sus 10 correcciones (commit `b57e5e0`).
-- ✅ Pruebas automatizadas: 131 unitarias y 31 e2e contra una base de pruebas aparte (`npm --workspace=backend run test:e2e`).
+- ✅ Pruebas automatizadas: 135 unitarias y 32 e2e contra una base de pruebas aparte (`npm --workspace=backend run test:e2e`).
 
 ---
 
@@ -199,7 +200,7 @@ Las que siguen abiertas también están en [Lo que falta](#lo-que-falta).
 Revisado el 2026-12-01. Orden sugerido: primero lo que impide usarla con personas reales.
 
 ### 1. Antes de usarla con personas reales
-- ⬜ **Quitar la contraseña de demostración.** Hoy la contraseña inicial de un alumno importado es su matrícula (`importStudents` en `backend/src/users/users.service.ts`, marcado «DEMOSTRACIÓN»). Hay que volver a `generateTemporaryPassword()`, restaurar el texto de `StudentImport.tsx`, las pruebas (`student-import.spec.ts`, `flows.e2e-spec.ts`) y el backend simulado, y **restablecer la contraseña** de los alumnos que se importaron durante la demostración y no la han cambiado.
+- ⬜ **Quitar la contraseña de demostración.** Hoy la contraseña inicial de un alumno importado es su matrícula, y la de un docente importado, su número de empleado (`importAccounts` en `backend/src/users/users.service.ts`, marcado «DEMOSTRACIÓN»). Hay que volver a `generateTemporaryPassword()`, restaurar el aviso de `AccountImport.tsx`, las pruebas (`account-import.spec.ts`, `flows.e2e-spec.ts`) y el backend simulado, y **restablecer la contraseña** de los alumnos y docentes que se importaron durante la demostración y no la han cambiado.
 - ⬜ **Revisión a mano** de lo nuevo de las fases 3 y 4 como docente y como alumno: rúbricas y cuestionarios (con los avisos y confirmaciones del 2026-11-25), condiciones, pesos, Seguimiento, Reutilizar clase, búsqueda y app instalable. También los permisos del administrador, la revisión del repositorio, las descargas con nombre original, «Liberar espacio» en Periodos y la página de Errores con «Reportar un problema».
 - 🔄 **Instalar en el servidor** (primero como demostración). El servidor es de un amigo y se llega por Tailscale (`sistemas.tailee641f.ts.net`); él lo instala como administrador con `sudo bash scripts/instalar-servidor.sh` (2026-12-01), que lo publica con Tailscale Funnel. Falta que lo corra. Para la instalación definitiva en el Debian de 4 GB: Docker Compose con Nginx (`npm run docker:build` y `npm run docker:up`), migraciones con `prisma migrate deploy`, certificados TLS en `nginx/certs/` (HTTPS ya es obligatorio: sin ellos Nginx no arranca y el backend exige `COOKIE_SECURE=true`) y `CORS_ORIGINS` del dominio real.
 - ⬜ **Swap** de 4 GB en el servidor, antes de compilar: pasos en el README («Servidor Debian: swap»).
@@ -211,7 +212,7 @@ Revisado el 2026-12-01. Orden sugerido: primero lo que impide usarla con persona
 - ⬜ **Revisión jurídica** del aviso de privacidad (`/privacidad`, hoy borrador).
 - ⬜ Ponerle nombre y fechas al periodo `2026-2` (se creó automáticamente y está cerrado) o dejarlo así si ya no se usa.
 - ⬜ Decidir qué hacer con la cuenta de prueba `PRUEBA-DOC` (desactivada) y con `DOCENTE-PRUEBA` antes de abrir la plataforma.
-- ⬜ Importar los alumnos reales desde el Excel oficial y dar de alta al personal.
+- ⬜ Importar los alumnos y docentes reales desde Excel y dar de alta a los administradores.
 
 ### 3. Mejoras técnicas pendientes
 - ✅ Descargas con el **nombre original** del archivo (`Content-Disposition`): PDF e imágenes se abren en el navegador; lo demás se descarga.

@@ -9,10 +9,12 @@ import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui/styles";
 import type { CareerOption } from "@/lib/academic";
 import { api, ApiError } from "@/lib/api";
 
-/** Fila que se manda al backend (POST /users/import-students). */
+export type ImportKind = "students" | "teachers";
+
+/** Fila leída del Excel. `id` es la matrícula o el número de empleado. */
 interface ImportInput {
   line: number;
-  matricula: string;
+  id: string;
   nombre: string;
   apPat: string;
   apMat: string;
@@ -35,13 +37,47 @@ interface ImportResult {
 /** Cuentas por petición al importar (el backend acepta hasta 100). */
 const CHUNK = 100;
 
+/** Lo que cambia entre alumnos y docentes. */
+const KIND = {
+  students: {
+    endpoint: "/users/import-students",
+    idField: "matricula",
+    idHeaders: ["matricula"],
+    idColumn: "matricula",
+    columns: "matricula, nombre, ap_pat, ap_mat",
+    plural: "alumnos",
+    singular: "alumno",
+    file: "alumnos-importados",
+    password: "su matrícula",
+  },
+  teachers: {
+    endpoint: "/users/import-teachers",
+    idField: "numeroEmpleado",
+    idHeaders: ["numeroempleado", "numempleado", "noempleado", "numerodeempleado", "empleado"],
+    idColumn: "numero_empleado",
+    columns: "numero_empleado, nombre, ap_pat, ap_mat",
+    plural: "docentes",
+    singular: "docente",
+    file: "docentes-importados",
+    password: "su número de empleado",
+  },
+} as const;
+
 /** Encabezados aceptados por columna (sin acentos, minúsculas, sin espacios ni guiones). */
-const COLUMNS: Record<keyof Omit<ImportInput, "line">, string[]> = {
-  matricula: ["matricula"],
+const NAME_COLUMNS = {
   nombre: ["nombre", "nombres"],
   apPat: ["appat", "apellidopaterno", "paterno"],
   apMat: ["apmat", "apellidomaterno", "materno"],
 };
+
+/** Fila con el nombre de campo que espera el backend (matricula o numeroEmpleado). */
+const toBody = (kind: ImportKind, row: ImportInput) => ({
+  line: row.line,
+  [KIND[kind].idField]: row.id,
+  nombre: row.nombre,
+  apPat: row.apPat,
+  apMat: row.apMat,
+});
 
 const headerKey = (value: unknown) =>
   String(value ?? "")
@@ -53,48 +89,52 @@ const headerKey = (value: unknown) =>
 const cell = (value: unknown) => (value === null || value === undefined ? "" : String(value).trim());
 
 /** Lee la primera hoja del Excel. La primera fila deben ser los encabezados. */
-async function readStudents(file: File): Promise<ImportInput[]> {
+async function readAccounts(kind: ImportKind, file: File): Promise<ImportInput[]> {
   const { readSheet } = await import("read-excel-file/browser");
   // parseNumber devuelve el texto tal cual: la matrícula no se convierte en número.
   const data = await readSheet<string>(file, { parseNumber: (text) => text, trim: true });
   const [header = [], ...body] = data;
   const keys = header.map(headerKey);
+  const columns: Record<keyof Omit<ImportInput, "line">, readonly string[]> = {
+    id: KIND[kind].idHeaders,
+    ...NAME_COLUMNS,
+  };
 
-  const index = {} as Record<keyof typeof COLUMNS, number>;
+  const index = {} as Record<keyof typeof columns, number>;
   const missing: string[] = [];
-  for (const [field, names] of Object.entries(COLUMNS) as [keyof typeof COLUMNS, string[]][]) {
+  for (const [field, names] of Object.entries(columns) as [keyof typeof columns, readonly string[]][]) {
     index[field] = keys.findIndex((key) => names.includes(key));
-    if (index[field] === -1 && field !== "apMat") missing.push(names[0]);
+    if (index[field] === -1 && field !== "apMat") missing.push(field === "id" ? KIND[kind].idColumn : names[0]);
   }
   if (missing.length) {
     throw new Error(
-      `No encontré las columnas: ${missing.join(", ")}. La primera fila debe tener matricula, nombre, ap_pat y ap_mat.`,
+      `No encontré las columnas: ${missing.join(", ")}. La primera fila debe tener ${KIND[kind].columns}.`,
     );
   }
 
   return body
     .map((row, i) => ({
       line: i + 2, // fila 1 = encabezados
-      matricula: cell(row[index.matricula]),
+      id: cell(row[index.id]),
       nombre: cell(row[index.nombre]),
       apPat: cell(row[index.apPat]),
       apMat: index.apMat === -1 ? "" : cell(row[index.apMat]),
     }))
-    .filter((row) => row.matricula || row.nombre || row.apPat || row.apMat);
+    .filter((row) => row.id || row.nombre || row.apPat || row.apMat);
 }
 
 /** CSV con BOM para que Excel respete los acentos. */
-function downloadCredentials(rows: ImportRow[]) {
+function downloadCredentials(kind: ImportKind, rows: ImportRow[]) {
   const quote = (value: string) => `"${value.replace(/"/g, '""')}"`;
   const lines = [
-    "matricula,nombre,contrasena_inicial",
+    `${KIND[kind].idColumn},nombre,contrasena_inicial`,
     ...rows.map((row) => [row.username, row.fullName, row.initialPassword ?? ""].map(quote).join(",")),
   ];
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `alumnos-importados-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `${KIND[kind].file}-${new Date().toISOString().slice(0, 10)}.csv`;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -108,15 +148,18 @@ function Stat({ value, label, tone }: { value: number; label: string; tone: stri
   );
 }
 
-export function StudentImport({
+export function AccountImport({
+  kind,
   careers,
   onClose,
   onImported,
 }: {
+  kind: ImportKind;
   careers: CareerOption[];
   onClose: () => void;
   onImported: () => void;
 }) {
+  const text = KIND[kind];
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [inputs, setInputs] = useState<ImportInput[]>([]);
@@ -134,11 +177,16 @@ export function StudentImport({
     setError(null);
     setBusy("Leyendo el archivo…");
     try {
-      const rows = await readStudents(file);
-      if (rows.length === 0) throw new Error("El archivo no tiene alumnos debajo de los encabezados.");
+      const rows = await readAccounts(kind, file);
+      if (rows.length === 0) throw new Error(`El archivo no tiene ${text.plural} debajo de los encabezados.`);
       setInputs(rows);
-      setBusy(`Revisando ${rows.length} alumnos…`);
-      setPreview(await api<ImportResult>("/users/import-students", { method: "POST", body: { rows, dryRun: true } }));
+      setBusy(`Revisando ${rows.length} ${text.plural}…`);
+      setPreview(
+        await api<ImportResult>(text.endpoint, {
+          method: "POST",
+          body: { rows: rows.map((row) => toBody(kind, row)), dryRun: true },
+        }),
+      );
     } catch (caught) {
       setError(
         caught instanceof ApiError || caught instanceof Error
@@ -160,9 +208,10 @@ export function StudentImport({
     try {
       for (let start = 0; start < rows.length; start += CHUNK) {
         setBusy(`Creando cuentas… ${start} de ${rows.length}`);
-        const result = await api<ImportResult>("/users/import-students", {
+        const chunk = rows.slice(start, start + CHUNK).map((row) => toBody(kind, row));
+        const result = await api<ImportResult>(text.endpoint, {
           method: "POST",
-          body: { rows: rows.slice(start, start + CHUNK), careerId: careerId || undefined },
+          body: kind === "students" ? { rows: chunk, careerId: careerId || undefined } : { rows: chunk },
         });
         done.push(...result.rows.filter((row) => row.status === "created"));
       }
@@ -186,10 +235,12 @@ export function StudentImport({
     <section className={`${CARD} space-y-4 p-5`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-uach-ink">Importar alumnos desde Excel</h2>
+          <h2 className="text-base font-semibold text-uach-ink">Importar {text.plural} desde Excel</h2>
           <p className="mt-1 text-sm text-uach-ink/75">
-            Columnas: <span className="font-mono text-xs">matricula, nombre, ap_pat, ap_mat</span>. Si todo el archivo es de
-            una carrera, elígela al confirmar; si no, asígnala después desde la lista.
+            Columnas: <span className="font-mono text-xs">{text.columns}</span>.{" "}
+            {kind === "students"
+              ? "Si todo el archivo es de una carrera, elígela al confirmar; si no, asígnala después desde la lista."
+              : "El apellido materno es opcional. Los docentes entran sin clases: las crean ellos al entrar."}
           </p>
         </div>
         <button
@@ -204,20 +255,20 @@ export function StudentImport({
 
       <FormAlert
         tone="info"
-        message="Versión de demostración: la contraseña inicial de cada alumno es su matrícula. Al entrar por primera vez, la plataforma les pedirá cambiarla."
+        message={`Versión de demostración: la contraseña inicial de cada ${text.singular} es ${text.password}. Al entrar por primera vez, la plataforma le pedirá cambiarla.`}
       />
 
       {!created && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
             ref={fileRef}
-            id="student-file"
+            id={`${kind}-file`}
             type="file"
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             className="sr-only"
             onChange={(event) => pick(event.target.files?.[0])}
           />
-          <label htmlFor="student-file" className={`${BTN_SECONDARY} cursor-pointer`} aria-disabled={Boolean(busy)}>
+          <label htmlFor={`${kind}-file`} className={`${BTN_SECONDARY} cursor-pointer`} aria-disabled={Boolean(busy)}>
             <Upload className="h-4 w-4" strokeWidth={1.75} aria-hidden />
             {fileName ? "Elegir otro archivo" : "Elegir archivo .xlsx"}
           </label>
@@ -277,7 +328,7 @@ export function StudentImport({
             </div>
           )}
 
-          {preview.summary.new > 0 && (
+          {kind === "students" && preview.summary.new > 0 && (
             <div className="sm:max-w-md">
               <label htmlFor="import-career" className="mb-1.5 block text-sm font-medium text-uach-ink">
                 Carrera de los alumnos nuevos <span className="font-normal text-uach-ink/60">(opcional)</span>
@@ -299,7 +350,7 @@ export function StudentImport({
         <div className="space-y-4">
           <p className="flex items-center gap-2 text-sm font-medium text-uach-emerald">
             <CircleCheck className="h-5 w-5" strokeWidth={1.75} aria-hidden />
-            Se crearon {created.length} {created.length === 1 ? "cuenta" : "cuentas"} de alumno.
+            Se crearon {created.length} {created.length === 1 ? "cuenta" : "cuentas"} de {text.singular}.
           </p>
           <p className="text-sm text-uach-ink/75">
             Descarga la lista para repartir las contraseñas iniciales. Guárdala en un lugar seguro y bórrala cuando ya no
@@ -307,7 +358,7 @@ export function StudentImport({
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className={BTN_GHOST}>Cerrar</button>
-            <button type="button" disabled={created.length === 0} onClick={() => downloadCredentials(created)} className={BTN_PRIMARY}>
+            <button type="button" disabled={created.length === 0} onClick={() => downloadCredentials(kind, created)} className={BTN_PRIMARY}>
               <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
               Descargar lista (CSV)
             </button>
