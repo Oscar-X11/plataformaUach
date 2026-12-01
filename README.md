@@ -233,7 +233,7 @@ Guía detallada para el administrador del servidor: [`docs/INSTALACION_SERVIDOR.
 `scripts/instalar-servidor.sh` instala o actualiza la plataforma en un servidor Debian con Docker y la publica en internet con **Tailscale Funnel** (`https://<servidor>.<red>.ts.net`, con certificado válido; no hace falta dominio ni abrir puertos). Lo corre el administrador del servidor:
 
 ```bash
-git clone https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
+sudo git clone -b master https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
 cd /opt/plataforma-uach && sudo bash scripts/instalar-servidor.sh
 ```
 

@@ -29,7 +29,7 @@ Guía para el **administrador del servidor**. Explica cómo instalar, actualizar
 Si el servidor ya tiene Docker, git y Tailscale, y Funnel está permitido, todo se reduce a esto:
 
 ```bash
-git clone https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
+sudo git clone -b master https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
 cd /opt/plataforma-uach && sudo bash scripts/instalar-servidor.sh
 ```
 
@@ -172,7 +172,7 @@ Comprobar: `swapon --show` y `free -h`.
 ## 6. Paso 3: instalar
 
 ```bash
-sudo git clone https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
+sudo git clone -b master https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
 cd /opt/plataforma-uach
 sudo bash scripts/instalar-servidor.sh
 ```

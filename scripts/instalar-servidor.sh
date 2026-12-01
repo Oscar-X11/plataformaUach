@@ -4,7 +4,7 @@
 # con Docker, publicada con Tailscale Funnel.
 #
 # Primera vez (como administrador del servidor):
-#   git clone https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
+#   sudo git clone -b master https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
 #   cd /opt/plataforma-uach && sudo bash scripts/instalar-servidor.sh
 #
 # Para actualizar, el mismo comando: descarga los cambios, recompila,
