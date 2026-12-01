@@ -88,33 +88,46 @@ const headerKey = (value: unknown) =>
 
 const cell = (value: unknown) => (value === null || value === undefined ? "" : String(value).trim());
 
-/** Lee la primera hoja del Excel. La primera fila deben ser los encabezados. */
+/**
+ * Lee la primera hoja del Excel. Si la primera fila tiene encabezados, las
+ * columnas se buscan por nombre; si ninguna celda es un encabezado conocido,
+ * se toma el archivo sin encabezados, en el orden id, nombre, ap_pat, ap_mat.
+ */
 async function readAccounts(kind: ImportKind, file: File): Promise<ImportInput[]> {
   const { readSheet } = await import("read-excel-file/browser");
   // parseNumber devuelve el texto tal cual: la matrícula no se convierte en número.
   const data = await readSheet<string>(file, { parseNumber: (text) => text, trim: true });
-  const [header = [], ...body] = data;
-  const keys = header.map(headerKey);
+  const keys = (data[0] ?? []).map(headerKey);
   const columns: Record<keyof Omit<ImportInput, "line">, readonly string[]> = {
     id: KIND[kind].idHeaders,
     ...NAME_COLUMNS,
   };
+  const known = Object.values(columns).flat();
+  const hasHeader = keys.some((key) => known.includes(key));
 
-  const index = {} as Record<keyof typeof columns, number>;
-  const missing: string[] = [];
-  for (const [field, names] of Object.entries(columns) as [keyof typeof columns, readonly string[]][]) {
-    index[field] = keys.findIndex((key) => names.includes(key));
-    if (index[field] === -1 && field !== "apMat") missing.push(field === "id" ? KIND[kind].idColumn : names[0]);
-  }
-  if (missing.length) {
+  const index = { id: 0, nombre: 1, apPat: 2, apMat: 3 } as Record<keyof typeof columns, number>;
+  if (hasHeader) {
+    const missing: string[] = [];
+    for (const [field, names] of Object.entries(columns) as [keyof typeof columns, readonly string[]][]) {
+      index[field] = keys.findIndex((key) => names.includes(key));
+      if (index[field] === -1 && field !== "apMat") missing.push(field === "id" ? KIND[kind].idColumn : names[0]);
+    }
+    if (missing.length) {
+      throw new Error(
+        `No encontré las columnas: ${missing.join(", ")}. La primera fila debe tener ${KIND[kind].columns}.`,
+      );
+    }
+  } else if ((data[0]?.length ?? 0) < 3) {
     throw new Error(
-      `No encontré las columnas: ${missing.join(", ")}. La primera fila debe tener ${KIND[kind].columns}.`,
+      `No reconozco las columnas. Pon en la primera fila los encabezados ${KIND[kind].columns}, o deja los datos en ese orden desde la columna A.`,
     );
   }
 
+  const body = hasHeader ? data.slice(1) : data;
+  const firstLine = hasHeader ? 2 : 1; // número de fila en Excel, para señalar errores
   return body
     .map((row, i) => ({
-      line: i + 2, // fila 1 = encabezados
+      line: i + firstLine,
       id: cell(row[index.id]),
       nombre: cell(row[index.nombre]),
       apPat: cell(row[index.apPat]),
@@ -237,7 +250,8 @@ export function AccountImport({
         <div>
           <h2 className="text-base font-semibold text-uach-ink">Importar {text.plural} desde Excel</h2>
           <p className="mt-1 text-sm text-uach-ink/75">
-            Columnas: <span className="font-mono text-xs">{text.columns}</span>.{" "}
+            Columnas, en este orden: <span className="font-mono text-xs">{text.columns}</span>. La fila de encabezados es
+            opcional.{" "}
             {kind === "students"
               ? "Si todo el archivo es de una carrera, elígela al confirmar; si no, asígnala después desde la lista."
               : "El apellido materno es opcional. Los docentes entran sin clases: las crean ellos al entrar."}

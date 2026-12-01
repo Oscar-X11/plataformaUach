@@ -41,6 +41,7 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
   - Backend: `POST /users/import-teachers`; la lógica de alumnos y docentes quedó en `importAccounts` y `account-import.ts` (antes `student-import.ts`). Acción de bitácora `TEACHERS_IMPORTED`.
   - Frontend: `AccountImport.tsx` (antes `StudentImport.tsx`) sirve para los dos. Backend simulado actualizado.
   - Pruebas: 135 unitarias y 32 e2e pasan (nuevas: reglas de docentes, servicio y flujo completo con login).
+  - El Excel de docentes que se probó no traía fila de encabezados y se rechazaba. Ahora la fila de encabezados es **opcional** (alumnos y docentes): si ninguna celda de la fila 1 es un encabezado conocido, se toman las columnas en orden (número, nombre, ap_pat, ap_mat) desde la fila 1. Con `docentes02.xlsx`: 81 filas, 80 nuevas, 1 ya existente y 0 errores.
 
 ### Pendiente
 - Que el amigo corra `instalar-servidor.sh` en `sistemas` (guía: `docs/INSTALACION_SERVIDOR.md`).
