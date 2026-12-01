@@ -20,6 +20,8 @@ COPY --from=build /app/node_modules /app/node_modules
 COPY --from=build /app/backend/dist ./dist
 COPY --from=build /app/backend/package.json ./package.json
 COPY --from=build /app/backend/prisma ./prisma
+# El seed (prisma db seed) corre con ts-node y necesita la configuración de TypeScript.
+COPY --from=build /app/backend/tsconfig.json ./tsconfig.json
 USER node
 EXPOSE 4000
 CMD ["node", "dist/main.js"]
