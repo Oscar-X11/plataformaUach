@@ -20,7 +20,13 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
   - `TRUST_PROXY_HOPS` (nuevo, por omisión 1): con Funnel delante vale 2, para que cada visitante tenga su propio límite de peticiones y no se compartan los 5 inicios de sesión por minuto. `REDIS_HOST_PORT` también se volvió configurable en compose.
   - README: sección «Servidor con Tailscale Funnel».
   - `docs/INSTALACION_SERVIDOR.md`: guía detallada para el administrador del servidor (Funnel, requisitos, pasos, actualizar, operación, problemas comunes, desinstalar y seguridad).
-- Pruebas: 131 unitarias pasan; tipos sin errores en backend y frontend. Las e2e no se corrieron. El script solo se revisó de sintaxis (`bash -n`): Docker Desktop estaba apagado y no se pudo probar completo.
+- Pruebas: 131 unitarias pasan; tipos sin errores en backend y frontend. Las e2e no se corrieron.
+- **Prueba completa de `instalar-servidor.sh`** en un Debian 12 desechable con Docker dentro (Tailscale simulado), clonando desde GitHub como lo hará el administrador:
+  - Encontró un error real: `prisma db seed` fallaba en la imagen del backend porque no tenía `tsconfig.json` (ts-node usaba la configuración por omisión, que TypeScript 6 rechaza). Corregido en `backend/Dockerfile` (commit `ce24abc`). También afectaba al seed con Docker del README.
+  - Con la corrección: instalación desde cero, migraciones, seed, arranque, Funnel y resumen correctos. Login de `ADMIN`, importar un alumno, entrar con su matrícula, cambiar la contraseña, subir y descargar un archivo (permisos de `storage/`) y límite de inicios de sesión independiente por visitante (`TRUST_PROXY_HOPS=2`).
+  - Segunda corrida (actualizar): conserva `.env`, no repite el seed y no pierde datos.
+  - Memoria en reposo: unos 340 MB en total (MySQL 226 MB).
+- Commits `33cdbda` y `8653b80` (instrucciones con `git clone -b master`: la rama por omisión en GitHub es `main`, que solo tiene el commit inicial), subidos a `origin/master`.
 
 ### Decisiones
 - Por ahora la plataforma es **demostrativa**: se acepta la contraseña = matrícula para presentarla.
@@ -29,7 +35,9 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 - **Antes de usarla con alumnos reales** hay que volver a `generateTemporaryPassword()` y restablecer la contraseña de los alumnos importados durante la demostración que no la hayan cambiado.
 
 ### Pendiente
-- Subir el código (commit y push) y que el amigo corra `instalar-servidor.sh` en `sistemas`.
+- Que el amigo corra `instalar-servidor.sh` en `sistemas` (guía: `docs/INSTALACION_SERVIDOR.md`).
+- Opcional: cambiar la rama por omisión de GitHub a `master` (o borrar `main`).
+- Menor: con `--sin-funnel`, la redirección de HTTP (9080) a HTTPS pierde el puerto 9443.
 - Confirmar con él: Funnel permitido en su red de Tailscale, puertos libres, RAM y swap.
 
 ---
