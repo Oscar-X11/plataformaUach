@@ -38,9 +38,9 @@ const plain = (value: string) =>
     .toLowerCase()
     .replace(/[^a-z]/g, '');
 
-// La contraseña inicial ya no se deriva de la matrícula ni del nombre (era
-// adivinable por docentes y compañeros): users.service la genera al azar con
-// generateTemporaryPassword y se entrega en el CSV de credenciales.
+// Contraseña inicial: users.service la fija y se entrega en el CSV de
+// credenciales. DEMOSTRACIÓN (temporal): hoy es la matrícula; antes de usar la
+// plataforma con alumnos reales debe volver a ser aleatoria.
 
 /** Valida y normaliza las filas; marca vacías, inválidas y repetidas dentro del archivo. */
 export function prepareStudentRows(rows: StudentImportInput[]): StudentImportRow[] {

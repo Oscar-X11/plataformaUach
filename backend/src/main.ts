@@ -12,8 +12,9 @@ async function bootstrap() {
   });
   const config = app.get(ConfigService<EnvironmentVariables, true>);
 
-  // Detrás de Nginx: confiar en X-Forwarded-For para obtener la IP real (rate limit).
-  app.set('trust proxy', 1);
+  // Detrás de Nginx (y quizá de Tailscale Funnel): confiar en X-Forwarded-For
+  // para obtener la IP real del visitante (límite de peticiones).
+  app.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
   app.disable('x-powered-by');
   app.use(cookieParser());
 

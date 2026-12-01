@@ -137,11 +137,13 @@ export class UsersService {
       throw new BadRequestException(`Importa como máximo ${IMPORT_CREATE_MAX} alumnos por petición`);
     }
 
-    // Contraseña inicial aleatoria por alumno: nada derivable de la matrícula ni
-    // del nombre. Se entrega una sola vez en esta respuesta (CSV de credenciales).
+    // DEMOSTRACIÓN (temporal): la contraseña inicial es la matrícula, para poder
+    // presentar la plataforma sin repartir credenciales. Es adivinable por
+    // docentes y compañeros: ANTES DE USARLA CON ALUMNOS REALES hay que volver a
+    // `generateTemporaryPassword()` (ver docs/AVANCE.md, «Lo que falta»).
     const data = await Promise.all(
       toCreate.map(async (row) => {
-        row.initialPassword = generateTemporaryPassword();
+        row.initialPassword = row.username;
         return {
           username: row.username,
           fullName: row.fullName,

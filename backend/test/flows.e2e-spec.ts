@@ -71,9 +71,8 @@ describe('Flujos principales (e2e)', () => {
       .send({ rows: [{ line: 2, matricula: STUDENT.username, nombre: 'Ana', apPat: 'Prueba', apMat: 'E2E' }] })
       .expect(200);
     const initial = imported.body.rows.find((row: { initialPassword?: string }) => row.initialPassword).initialPassword;
-    // Aleatoria: nada que se pueda deducir de la matrícula o del nombre.
-    expect(initial).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
-    expect(initial).not.toContain('ana');
+    // DEMOSTRACIÓN (temporal): la contraseña inicial es la matrícula.
+    expect(initial).toBe(STUDENT.username);
     await student.post('/auth/login').send({ username: STUDENT.username, password: '001ana' }).expect(401);
     const login = await student.post('/auth/login').send({ username: STUDENT.username, password: initial }).expect(200);
     studentId = login.body.user.id;

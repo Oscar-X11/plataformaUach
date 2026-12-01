@@ -226,6 +226,23 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=localhost" \
   -keyout nginx/certs/privkey.pem -out nginx/certs/fullchain.pem
 ```
 
+### Servidor con Tailscale Funnel (instalación en un paso)
+
+Guía detallada para el administrador del servidor: [`docs/INSTALACION_SERVIDOR.md`](docs/INSTALACION_SERVIDOR.md).
+
+`scripts/instalar-servidor.sh` instala o actualiza la plataforma en un servidor Debian con Docker y la publica en internet con **Tailscale Funnel** (`https://<servidor>.<red>.ts.net`, con certificado válido; no hace falta dominio ni abrir puertos). Lo corre el administrador del servidor:
+
+```bash
+git clone https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
+cd /opt/plataforma-uach && sudo bash scripts/instalar-servidor.sh
+```
+
+- Crea `.env` con contraseñas aleatorias, un certificado autofirmado para Nginx (Funnel da el válido al público), compila de uno en uno, aplica migraciones, carga el seed la primera vez y activa Funnel. Al final imprime la dirección y la contraseña del usuario `ADMIN`.
+- Levanta su propio MySQL; no toca otros contenedores. Puertos del host por omisión: Nginx `9443`/`9080`, MySQL `3307` y Redis `6380` (solo en `127.0.0.1`); se cambian con variables (ver el encabezado del script).
+- Sin swap y con menos de 6 GB de RAM se detiene; `--crear-swap` crea `/swapfile` de 4 GB. `--sin-funnel` omite Funnel.
+- Funnel debe estar permitido en la red de Tailscale (`nodeAttrs` con `funnel`); si no, el comando muestra un enlace para habilitarlo.
+- Para actualizar se corre el mismo comando: descarga el código, recompila y aplica migraciones sin borrar datos.
+
 ### Servidor Debian: swap (antes de instalar)
 
 En marcha, los servicios suman como máximo unos 2.3 GB (`mem_limit` en `docker-compose.yml`). El riesgo está en **compilar las imágenes**: el build de Next.js puede usar 1.5–2 GB durante unos minutos, sin límite, y en un servidor de 4 GB sin swap el sistema lo mata por falta de memoria. Con swap, el build se vuelve más lento pero termina.
@@ -305,12 +322,14 @@ Pide escribir `RESTAURAR`, hace antes un respaldo del estado actual, detiene bac
 | --- | --- |
 | `DATABASE_URL` | Conexión de Prisma a MySQL |
 | `MYSQL_*` | Credenciales con las que Docker crea la base de datos (`MYSQL_HOST_PORT`: puerto en el host) |
+| `REDIS_HOST_PORT` | Puerto del host para Redis en Docker (por omisión 6379, solo en `127.0.0.1`) |
 | `REDIS_URL` | Conexión a Redis |
 | `JWT_SECRET` | Secreto de firma de sesiones (mínimo 32 caracteres aleatorios; se rechaza el marcador de `.env.example`) |
 | `JWT_EXPIRES_IN` | Duración de cada token (por ejemplo `8h`); se renueva con la actividad |
 | `SESSION_MAX_DAYS` | Límite absoluto de una sesión desde que se inició (por omisión 14) |
 | `COOKIE_SECURE` | `true` con HTTPS; obligatorio con `NODE_ENV=production` (Docker ya lo fija) |
 | `CORS_ORIGINS` | Orígenes permitidos, separados por coma |
+| `TRUST_PROXY_HOPS` | Proxies de confianza delante del backend: `1` solo Nginx (por omisión), `2` con Tailscale Funnel delante |
 | `STORAGE_PATH` | Carpeta de archivos (por defecto `../storage` desde `backend/`) |
 | `FILES_ACCEL_REDIRECT` | `true` cuando Nginx entrega los archivos |
 | `API_INTERNAL_URL` | URL del backend vista por el servidor de Next.js |
@@ -335,6 +354,7 @@ Pide escribir `RESTAURAR`, hace antes un respaldo del estado actual, detiene bac
 | `npm --workspace=backend run test:e2e` | Pruebas de punta a punta contra la base de pruebas (31, ver abajo) |
 | `bash scripts/respaldo.sh` | Respaldo de la base y de `storage/` (ver [respaldos](#servidor-debian-respaldos-automáticos)) |
 | `bash scripts/restaurar.sh --probar` | Prueba de restauración sin tocar la plataforma |
+| `sudo bash scripts/instalar-servidor.sh` | Instala o actualiza en el servidor y publica con Tailscale Funnel |
 | `npm --workspace=backend run lint` / `npm --workspace=frontend run lint` | Análisis estático |
 | `node frontend/scripts/generate-icons.mjs` | Regenera los íconos de la app instalable |
 
@@ -388,7 +408,7 @@ Plataforma_UACH/
 │       │                    # materials/, repository/, groups/, dashboard/, admin/, layout/, ui/…
 │       ├── lib/             # api, session, server-session, navigation, tipos por módulo
 │       └── middleware.ts    # Protección de rutas por rol
-├── scripts/                 # Backend simulado (mock-*.mjs), dev-demo.mjs, respaldo.sh y restaurar.sh
+├── scripts/                 # Backend simulado (mock-*.mjs), dev-demo.mjs, respaldo.sh, restaurar.sh e instalar-servidor.sh
 ├── docs/                    # Avance, bitácora, reportes y análisis inicial
 ├── nginx/nginx.conf
 ├── storage/                 # Archivos de usuarios (fuera de Git)

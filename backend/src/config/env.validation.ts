@@ -66,6 +66,18 @@ export class EnvironmentVariables {
   @IsBoolean()
   FILES_ACCEL_REDIRECT = false;
 
+  /**
+   * Proxies de confianza delante del backend (Express `trust proxy`). 1 = solo
+   * Nginx. 2 = Nginx detrás de otro proxy que agrega X-Forwarded-For (p. ej.
+   * Tailscale Funnel); así cada visitante tiene su propio límite de peticiones.
+   * No subirlo sin ese proxy: el cliente podría falsear su IP.
+   */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  TRUST_PROXY_HOPS = 1;
+
   /** true en producción con HTTPS para marcar la cookie como Secure. */
   @Transform(toBoolean)
   @IsBoolean()

@@ -204,7 +204,7 @@ export function StudentImport({
 
       <FormAlert
         tone="info"
-        message="Cada alumno recibe una contraseña inicial aleatoria (p. ej. k7mp-4xr9-qa2h). Al terminar descarga la lista para repartirlas; al entrar por primera vez, la plataforma les pedirá cambiarla."
+        message="Versión de demostración: la contraseña inicial de cada alumno es su matrícula. Al entrar por primera vez, la plataforma les pedirá cambiarla."
       />
 
       {!created && (

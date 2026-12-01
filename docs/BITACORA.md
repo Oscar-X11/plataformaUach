@@ -8,6 +8,32 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 
 ---
 
+## 2026-12-01
+
+### Qué se hizo
+- **Contraseña de demostración:** la contraseña inicial de los alumnos importados ahora es su **matrícula** (`importStudents`, marcado «DEMOSTRACIÓN»). Siguen obligados a cambiarla al entrar. Se ajustaron el texto de la importación, el backend simulado y las pruebas (`student-import.spec.ts`, `flows.e2e-spec.ts`).
+- Se borró `frontend/src/components/ui/ModulePending.tsx` (ninguna página lo usaba).
+- `AVANCE.md` al día: 131 unitarias y 31 e2e, HTTPS obligatorio con Docker, decisiones del 2026-11-29 y del 2026-12-01, y el pendiente de quitar la contraseña de demostración.
+- **Instalación en el servidor de un amigo** (`sistemas.tailee641f.ts.net`, red de Tailscale; la IP `100.103.22.31` no es pública):
+  - `scripts/instalar-servidor.sh`: lo corre el administrador del servidor con `sudo`. Crea `.env` con contraseñas aleatorias, certificado autofirmado para Nginx, compila de uno en uno, migra, siembra la primera vez y publica con **Tailscale Funnel** (HTTPS válido, sin dominio). Al final imprime la dirección y la contraseña de `ADMIN`. Se vuelve a correr para actualizar.
+  - Usa su propio MySQL (no el que preparó el amigo en el 3306) y puertos que no chocan: Nginx 9443/9080, MySQL 3307, Redis 6380.
+  - `TRUST_PROXY_HOPS` (nuevo, por omisión 1): con Funnel delante vale 2, para que cada visitante tenga su propio límite de peticiones y no se compartan los 5 inicios de sesión por minuto. `REDIS_HOST_PORT` también se volvió configurable en compose.
+  - README: sección «Servidor con Tailscale Funnel».
+  - `docs/INSTALACION_SERVIDOR.md`: guía detallada para el administrador del servidor (Funnel, requisitos, pasos, actualizar, operación, problemas comunes, desinstalar y seguridad).
+- Pruebas: 131 unitarias pasan; tipos sin errores en backend y frontend. Las e2e no se corrieron. El script solo se revisó de sintaxis (`bash -n`): Docker Desktop estaba apagado y no se pudo probar completo.
+
+### Decisiones
+- Por ahora la plataforma es **demostrativa**: se acepta la contraseña = matrícula para presentarla.
+
+### Importante
+- **Antes de usarla con alumnos reales** hay que volver a `generateTemporaryPassword()` y restablecer la contraseña de los alumnos importados durante la demostración que no la hayan cambiado.
+
+### Pendiente
+- Subir el código (commit y push) y que el amigo corra `instalar-servidor.sh` en `sistemas`.
+- Confirmar con él: Funnel permitido en su red de Tailscale, puertos libres, RAM y swap.
+
+---
+
 ## 2026-11-29
 
 ### Qué se hizo

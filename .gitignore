@@ -38,3 +38,6 @@ backend/.devin/
 # Certificados TLS de Nginx (la llave privada nunca se versiona)
 nginx/certs/
 nginx/certbot/
+
+# Capturas de pantalla locales (pueden tener IPs o usuarios)
+capturas/

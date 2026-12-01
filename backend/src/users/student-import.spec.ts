@@ -65,7 +65,8 @@ describe('UsersService.importStudents', () => {
     const result = await service.importStudents({ rows: [row(2, '500525123'), row(3, '500525124')] });
     expect(result.summary).toEqual({ new: 0, created: 1, exists: 1, errors: 0 });
     const password = result.rows[0].initialPassword!;
-    expect(password).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+    // DEMOSTRACIÓN (temporal): la contraseña inicial es la matrícula.
+    expect(password).toBe('500525123');
     expect(bcrypt.hash).toHaveBeenCalledWith(password, expect.any(Number));
     expect(createMany).toHaveBeenCalledWith({
       data: [
