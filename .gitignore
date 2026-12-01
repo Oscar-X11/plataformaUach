@@ -41,3 +41,9 @@ nginx/certbot/
 
 # Capturas de pantalla locales (pueden tener IPs o usuarios)
 capturas/
+
+# Excel con datos reales de alumnos o docentes (nunca se versionan)
+excel_docentes/
+excel_alumnos/
+*.xlsx
+*.xls

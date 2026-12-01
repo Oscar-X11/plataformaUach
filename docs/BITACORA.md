@@ -32,6 +32,7 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 - Por ahora la plataforma es **demostrativa**: se acepta la contraseña = matrícula para presentarla.
 
 ### Importante
+- **Incidente:** el Excel de docentes (`excel_docentes/docentes02.xlsx`, con nombres y números de empleado reales) se subió por error al repositorio público en un commit: WebStorm lo había agregado al índice de Git. Se reescribieron los dos commits afectados sin el archivo y se hizo `push --force` a `master`. `.gitignore` ahora ignora `excel_docentes/`, `excel_alumnos/`, `*.xlsx` y `*.xls`. Antes de cada commit hay que revisar `git diff --cached --name-only`.
 - **Antes de usarla con alumnos reales** hay que volver a `generateTemporaryPassword()` y restablecer la contraseña de los alumnos importados durante la demostración que no la hayan cambiado.
 
 - **Importar docentes desde Excel** (Administración › Usuarios › «Importar docentes»):
