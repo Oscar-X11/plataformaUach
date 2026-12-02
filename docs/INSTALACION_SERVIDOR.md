@@ -289,6 +289,8 @@ curl -s --resolve "$H:443:$IP" -o /dev/null -w '%{http_code}\n' "https://$H/logi
 
 ## 8. Actualizar
 
+Guía completa, con pruebas, cambios en la base de datos y cómo volver atrás: [`ACTUALIZACIONES.md`](ACTUALIZACIONES.md).
+
 Cuando haya cambios en GitHub, el mismo comando:
 
 ```bash

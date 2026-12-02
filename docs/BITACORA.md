@@ -19,6 +19,7 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
   - Usa su propio MySQL (no el que preparó el amigo en el 3306) y puertos que no chocan: Nginx 9443/9080, MySQL 3307, Redis 6380.
   - `TRUST_PROXY_HOPS` (nuevo, por omisión 1): con Funnel delante vale 2, para que cada visitante tenga su propio límite de peticiones y no se compartan los 5 inicios de sesión por minuto. `REDIS_HOST_PORT` también se volvió configurable en compose.
   - README: sección «Servidor con Tailscale Funnel».
+  - `docs/ACTUALIZACIONES.md`: guía para llevar cambios al servidor (probar, subir a `master`, actualizar por SSH, comprobar, migraciones con respaldo previo y cómo volver atrás).
   - `docs/INSTALACION_SERVIDOR.md`: guía detallada para el administrador del servidor (Funnel, requisitos, pasos, actualizar, operación, problemas comunes, desinstalar y seguridad).
 - Pruebas: 131 unitarias pasan; tipos sin errores en backend y frontend. Las e2e no se corrieron.
 - **Prueba completa de `instalar-servidor.sh`** en un Debian 12 desechable con Docker dentro (Tailscale simulado), clonando desde GitHub como lo hará el administrador:

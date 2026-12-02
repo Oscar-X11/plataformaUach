@@ -229,7 +229,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=localhost" \
 
 ### Servidor con Tailscale Funnel (instalación en un paso)
 
-Guía detallada para el administrador del servidor: [`docs/INSTALACION_SERVIDOR.md`](docs/INSTALACION_SERVIDOR.md).
+Guía detallada para el administrador del servidor: [`docs/INSTALACION_SERVIDOR.md`](docs/INSTALACION_SERVIDOR.md). Para llevar cambios al servidor: [`docs/ACTUALIZACIONES.md`](docs/ACTUALIZACIONES.md).
 
 `scripts/instalar-servidor.sh` instala o actualiza la plataforma en un servidor Debian con Docker y la publica en internet con **Tailscale Funnel** (`https://<servidor>.<red>.ts.net`, con certificado válido; no hace falta dominio ni abrir puertos). Lo corre el administrador del servidor:
 
