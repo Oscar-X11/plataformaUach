@@ -49,10 +49,10 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 - **Instalación en el servidor:** acceso por SSH con llave (por Tailscale). Servidor: Debian 13, 4 CPU, 6.7 GB de RAM con swap, 208 GB libres, Docker y Tailscale instalados; puertos 9443/9080/3307/6380 libres (el servidor ya usa 3306 y 8080 para otras cosas, que no se tocaron).
   - `instalar-servidor.sh` ahora no se queda esperando si Funnel no está permitido: instala, deja la configuración lista y avisa «AÚN NO ESTÁ PUBLICADA» con los pasos.
   - Instalación completa en `/opt/plataforma-uach`: compilación, migraciones, seed y arranque correctos; los 5 contenedores sanos; login de `ADMIN` comprobado desde la red de Tailscale.
-  - Funnel aún no está permitido en la red de Tailscale del servidor (sin certificados HTTPS ni atributo `funnel`).
+  - Se activaron MagicDNS y HTTPS en Tailscale, y Funnel se habilitó con el enlace que genera `tailscale funnel` (sin editar la política a mano). Al volver a correr el script quedó **publicada en `https://sistemas.tailee641f.ts.net`**. Probado desde fuera de Tailscale (DNS público): páginas con HTTP 200, certificado válido y API respondiendo.
 
 ### Pendiente
-- Que la cuenta administradora de Tailscale active HTTPS y Funnel, y volver a correr el script para publicar.
+- Probar desde un celular con datos móviles e importar alumnos y docentes de prueba en el servidor.
 - Cambiar la contraseña de la cuenta del servidor (es débil).
 - Opcional: cambiar la rama por omisión de GitHub a `master` (o borrar `main`).
 - Menor: con `--sin-funnel`, la redirección de HTTP (9080) a HTTPS pierde el puerto 9443.
