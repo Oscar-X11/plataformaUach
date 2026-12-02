@@ -46,11 +46,16 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
   - Recursos de la clase: se quitó el botón «Nuevo tema»; queda solo «Nuevo material». El selector «Tema» del formulario solo aparece si la clase ya tenía temas.
   - Los nombres en MAYÚSCULAS (o minúsculas) se pasan a formato normal al importar (`properName`): «TERESA DE JESUS SANTIAGO» → «Teresa de Jesus Santiago», con las partículas de, del, la, las, los, y en minúscula. Un nombre ya capitalizado se respeta. Los acentos que no trae el Excel no se agregan.
 
+- **Instalación en el servidor:** acceso por SSH con llave (por Tailscale). Servidor: Debian 13, 4 CPU, 6.7 GB de RAM con swap, 208 GB libres, Docker y Tailscale instalados; puertos 9443/9080/3307/6380 libres (el servidor ya usa 3306 y 8080 para otras cosas, que no se tocaron).
+  - `instalar-servidor.sh` ahora no se queda esperando si Funnel no está permitido: instala, deja la configuración lista y avisa «AÚN NO ESTÁ PUBLICADA» con los pasos.
+  - Instalación completa en `/opt/plataforma-uach`: compilación, migraciones, seed y arranque correctos; los 5 contenedores sanos; login de `ADMIN` comprobado desde la red de Tailscale.
+  - Funnel aún no está permitido en la red de Tailscale del servidor (sin certificados HTTPS ni atributo `funnel`).
+
 ### Pendiente
-- Que el amigo corra `instalar-servidor.sh` en `sistemas` (guía: `docs/INSTALACION_SERVIDOR.md`).
+- Que la cuenta administradora de Tailscale active HTTPS y Funnel, y volver a correr el script para publicar.
+- Cambiar la contraseña de la cuenta del servidor (es débil).
 - Opcional: cambiar la rama por omisión de GitHub a `master` (o borrar `main`).
 - Menor: con `--sin-funnel`, la redirección de HTTP (9080) a HTTPS pierde el puerto 9443.
-- Confirmar con él: Funnel permitido en su red de Tailscale, puertos libres, RAM y swap.
 
 ---
 
