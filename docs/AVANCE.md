@@ -129,7 +129,7 @@ Todos los entregables se probaron con el backend simulado y después con la base
 ## Fase 2 — Valor institucional ✅
 
 - ✅ Calendario de entregas (`/calendario`): mes en cuadrícula y agenda en móvil.
-- ✅ Temas/unidades y material del curso (`/cursos/[cursoId]/recursos`): archivos y enlaces, solo para miembros.
+- ✅ Material del curso (`/cursos/[cursoId]/recursos`): archivos y enlaces, solo para miembros. Desde el 2026-12-01 el docente ya no crea temas nuevos (solo «Nuevo material»); las clases que ya tenían temas los conservan y se pueden renombrar o borrar.
 - ✅ Repositorio institucional con búsqueda y moderación (`/repositorio`); archivo subido o enlace de Google Drive. Todo lo que se sube (alumnos y docentes) espera la revisión de un administrador.
 - ✅ Vista previa de PDF, imágenes y enlaces de Drive en material y repositorio.
 - ✅ Grupos de estudio con miembros y cupo (`/grupos-estudio`).

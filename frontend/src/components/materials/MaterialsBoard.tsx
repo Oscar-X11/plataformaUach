@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ExternalLink, FileText, FolderPlus, LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, FileText, LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { CARD } from "@/components/dashboard/tone";
 import { FormAlert } from "@/components/ui/form";
 import { PreviewButton } from "@/components/ui/PreviewButton";
-import { BTN_GHOST, BTN_PRIMARY, BTN_SECONDARY, INPUT } from "@/components/ui/styles";
+import { BTN_GHOST, BTN_PRIMARY, INPUT } from "@/components/ui/styles";
 import { api, ApiError } from "@/lib/api";
 import { FILE_DELETED_TEXT, SUBMISSION_ACCEPT, fileHref, formatBytes } from "@/lib/classwork";
 import { formatRelative } from "@/lib/dashboard/format";
@@ -66,20 +66,23 @@ function MaterialForm({ courseId, topics, onDone }: { courseId: string; topics: 
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      {/* Ya no se crean temas nuevos; el selector solo aparece en clases que ya tenían (p. ej. reutilizadas). */}
+      <div className={`grid grid-cols-1 gap-4 ${topics.length ? "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : ""}`}>
         <div>
           <label htmlFor="mat-title" className="mb-1.5 block text-sm font-medium text-uach-ink">Título</label>
           <input id="mat-title" name="title" required maxLength={150} className={INPUT} autoFocus />
         </div>
-        <div>
-          <label htmlFor="mat-topic" className="mb-1.5 block text-sm font-medium text-uach-ink">Tema</label>
-          <select id="mat-topic" name="topicId" defaultValue="" className={INPUT}>
-            <option value="">Sin tema</option>
-            {topics.map((topic) => (
-              <option key={topic.id} value={topic.id}>{topic.title}</option>
-            ))}
-          </select>
-        </div>
+        {topics.length > 0 && (
+          <div>
+            <label htmlFor="mat-topic" className="mb-1.5 block text-sm font-medium text-uach-ink">Tema</label>
+            <select id="mat-topic" name="topicId" defaultValue="" className={INPUT}>
+              <option value="">Sin tema</option>
+              {topics.map((topic) => (
+                <option key={topic.id} value={topic.id}>{topic.title}</option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
       {kind === "FILE" ? (
         <div>
@@ -231,20 +234,8 @@ function TopicHeader({ topic, canManage, canRename }: { topic: Topic; canManage:
 }
 
 export function MaterialsBoard({ courseId, data, nowIso }: { courseId: string; data: MaterialsView; nowIso: string }) {
-  const router = useRouter();
   const [adding, setAdding] = useState(false);
   const now = new Date(nowIso);
-
-  async function addTopic() {
-    const title = window.prompt("Nombre del tema o unidad (p. ej. «Unidad 1: SQL básico»)")?.trim();
-    if (!title) return;
-    try {
-      await api(`/courses/${courseId}/topics`, { method: "POST", body: { title } });
-      router.refresh();
-    } catch (caught) {
-      window.alert(caught instanceof ApiError ? caught.message : "No se pudo crear el tema.");
-    }
-  }
 
   const sections = [
     ...data.topics.map((topic) => ({ topic, items: data.materials.filter((m) => m.topicId === topic.id) })),
@@ -262,10 +253,6 @@ export function MaterialsBoard({ courseId, data, nowIso }: { courseId: string; d
               <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
               Nuevo material
             </button>
-            <button type="button" onClick={addTopic} className={BTN_SECONDARY}>
-              <FolderPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              Nuevo tema
-            </button>
           </div>
         ))}
 
@@ -277,7 +264,7 @@ export function MaterialsBoard({ courseId, data, nowIso }: { courseId: string; d
           <h2 className="mt-4 text-base font-semibold text-uach-ink">Aún no hay material</h2>
           <p className="mt-1 max-w-sm text-sm text-uach-ink/75">
             {data.canCreate
-              ? "Organiza tus presentaciones, lecturas y enlaces por tema o unidad."
+              ? "Comparte presentaciones, lecturas y enlaces con tu clase."
               : data.canManage
                 ? "El docente todavía no comparte material en esta clase."
                 : "Aquí encontrarás las presentaciones, lecturas y enlaces que comparta tu docente."}
