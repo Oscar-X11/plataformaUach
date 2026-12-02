@@ -4,6 +4,15 @@ Guía para el **administrador del servidor**. Explica cómo instalar, actualizar
 
 > Versión actual: **demostración**. La contraseña inicial de los alumnos importados es su matrícula, y la de los docentes importados, su número de empleado. No se debe usar todavía con personas reales.
 
+### Estado actual
+
+| | |
+| --- | --- |
+| Instalada | 2026-12-01, en `/opt/plataforma-uach` del servidor `sistemas` |
+| Dirección pública | **https://sistemas.tailee641f.ts.net** (Tailscale Funnel, certificado válido) |
+| Probada | Desde fuera de Tailscale: páginas, certificado e inicio de sesión de `ADMIN` |
+| Cómo se instaló | Paso a paso en la [sección 14](#14-registro-de-la-instalación-del-2026-12-01) |
+
 ---
 
 ## Índice
@@ -21,6 +30,7 @@ Guía para el **administrador del servidor**. Explica cómo instalar, actualizar
 11. [Problemas comunes](#11-problemas-comunes)
 12. [Detener, despublicar o desinstalar](#12-detener-despublicar-o-desinstalar)
 13. [Seguridad](#13-seguridad)
+14. [Registro de la instalación del 2026-12-01](#14-registro-de-la-instalación-del-2026-12-01)
 
 ---
 
@@ -87,8 +97,8 @@ Celular / PC ──HTTPS──> Tailscale Funnel (puerto 443 público, certifica
 
 | Requisito | Cómo comprobarlo |
 | --- | --- |
-| Debian (u otro Linux con systemd) y acceso con `sudo` | `sudo -v` |
-| Docker con el plugin Compose v2 | `docker compose version` |
+| Debian (probado en Debian 12 y 13) u otro Linux con systemd, y acceso con `sudo` | `sudo -v` |
+| Docker con el plugin Compose v2 o posterior | `docker compose version` |
 | git y openssl | `git --version`, `openssl version` |
 | Tailscale conectado | `tailscale status` |
 | Unos 3 GB de RAM libres y swap (o 6 GB o más de RAM) | `free -h` |
@@ -110,7 +120,28 @@ Funnel publica un servicio del servidor en internet con un certificado HTTPS vá
 2. Comprueba que **MagicDNS** esté activado.
 3. En **HTTPS Certificates**, pulsa **Enable HTTPS**.
 
-### 4.2 Permitir Funnel en la política
+### 4.2 Permitir Funnel
+
+**Forma fácil (la que se usó):** el propio Tailscale da un enlace que lo habilita con un clic.
+
+1. En el servidor:
+
+   ```bash
+   sudo tailscale funnel --bg --https=443 https+insecure://localhost:9443
+   ```
+
+2. Si Funnel no está permitido, en lugar de publicar responde:
+
+   ```
+   Funnel is not enabled on your tailnet.
+   To enable, visit:
+            https://login.tailscale.com/f/funnel?node=...
+   ```
+
+3. La **cuenta administradora** de Tailscale abre ese enlace y pulsa **Enable**. Tailscale agrega el permiso a la política por su cuenta.
+4. El comando se queda esperando; se puede cortar con `Ctrl+C`. Después se vuelve a correr el instalador (no borra datos) y publica.
+
+**Forma manual:** editar la política.
 
 1. Entra a <https://login.tailscale.com/admin/acls/file> (Access controls).
 2. Agrega el atributo `funnel`. Si la política ya tiene `"nodeAttrs"`, añade solo el bloque dentro de la lista:
@@ -130,6 +161,15 @@ Si prefieres limitarlo a un solo servidor, en `target` puedes usar una etiqueta 
 
 > Si te saltas este paso, el script instala la plataforma de todos modos y al final avisa «AÚN NO ESTÁ PUBLICADA». Haz este paso y vuelve a correr el script para publicarla; no borra datos.
 
+### 4.3 Comprobar que quedó permitido
+
+```bash
+tailscale status --json --peers=false | grep -A2 '"CertDomains"'   # debe listar <servidor>.<red>.ts.net
+tailscale status --json --peers=false | grep -c 'cap/funnel'       # mayor que 0
+```
+
+El primero confirma HTTPS (4.1) y el segundo, Funnel (4.2). Los cambios en la consola pueden tardar uno o dos minutos en llegar al servidor.
+
 ---
 
 ## 5. Paso 2: preparar el servidor
@@ -141,7 +181,7 @@ Solo lo que falte.
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
 sudo systemctl enable --now docker
-docker compose version     # debe responder «Docker Compose version v2...»
+docker compose version     # debe responder «Docker Compose version v2...» o posterior
 ```
 
 ### git, openssl y curl
@@ -198,7 +238,7 @@ sudo bash scripts/instalar-servidor.sh --crear-swap
 7. **Arranca MySQL y Redis**, espera a que estén sanos y **aplica las migraciones** (crea las tablas).
 8. **Carga el catálogo inicial** (niveles, carreras y periodos) y crea el usuario `ADMIN` (solo la primera vez).
 9. **Arranca toda la plataforma** y borra las imágenes viejas de compilaciones anteriores.
-10. **Publica con Funnel** (`tailscale funnel --bg --https=443 https+insecure://localhost:9443`), salvo que el puerto 443 de Tailscale ya se use para otra cosa.
+10. **Publica con Funnel** (`tailscale funnel --bg --https=443 https+insecure://localhost:9443`), salvo que el puerto 443 de Tailscale ya se use para otra cosa. Si HTTPS o Funnel no están permitidos todavía, no se queda esperando: termina la instalación y el resumen dice «AÚN NO ESTÁ PUBLICADA» con los pasos que faltan.
 11. **Comprueba** que la página responda e imprime el resumen.
 
 ### Resultado
@@ -219,6 +259,8 @@ sudo bash scripts/instalar-servidor.sh --crear-swap
 
 **Pásale la dirección y la contraseña a Oscar** por un medio privado.
 
+> Las órdenes de git dentro de `/opt/plataforma-uach` (por ejemplo `git log`) también van con `sudo`: la carpeta es de root y, sin `sudo`, git responde «posesión dudosa» (*dubious ownership*).
+
 ---
 
 ## 7. Paso 4: comprobar
@@ -234,6 +276,15 @@ Después, desde un **celular con datos móviles** (sin Wi-Fi ni Tailscale), abre
 
 > La primera vez que se publica un nombre con Funnel, el certificado y el DNS público pueden tardar **unos minutos** en estar listos.
 
+**Desde una computadora que sí tiene Tailscale**, el nombre `.ts.net` apunta a la red privada y no prueba Funnel. Para probar la entrada pública desde ahí, se busca la IP en un DNS público y se fuerza la conexión a ella (sin `-k`, así el certificado tiene que ser válido):
+
+```bash
+H=sistemas.tailee641f.ts.net
+IP=$(curl -s "https://cloudflare-dns.com/dns-query?name=$H&type=A" -H 'accept: application/dns-json' \
+     | grep -oE '"data":"[0-9.]+"' | head -1 | cut -d'"' -f4)
+curl -s --resolve "$H:443:$IP" -o /dev/null -w '%{http_code}\n' "https://$H/login"   # 200
+```
+
 ---
 
 ## 8. Actualizar
@@ -248,6 +299,17 @@ cd /opt/plataforma-uach && sudo bash scripts/instalar-servidor.sh
 - **No borra datos** ni cambia contraseñas: conserva `.env`, los volúmenes y `storage/`.
 - No vuelve a cargar el catálogo inicial: el administrador pudo cambiarlo desde la plataforma. Para forzarlo, borra `storage/.seed-ok`.
 - La plataforma no responde durante unos segundos mientras se reinician los contenedores.
+- Tarda de 3 a 10 minutos, casi todo en recompilar.
+
+### Desde la computadora de desarrollo, por SSH
+
+Con la llave SSH instalada (ver [sección 14](#14-registro-de-la-instalación-del-2026-12-01)), sin entrar al servidor:
+
+```bash
+ssh -t <usuario>@<servidor> 'cd /opt/plataforma-uach && sudo bash scripts/instalar-servidor.sh'
+```
+
+`-t` abre una terminal para que `sudo` pueda pedir la contraseña. El orden es: subir los cambios a `master` en GitHub y después correr este comando.
 
 ---
 
@@ -330,14 +392,16 @@ La dirección queda como `https://<servidor>.ts.net:8443`. Si `.env` ya existía
 | `menos de 6 GB de RAM y no tiene swap` | Protección para no tumbar otros servicios al compilar | Agregar `--crear-swap` o crear la swap a mano |
 | `El puerto XXXX ya está en uso` | Otro servicio ocupa ese puerto | Elegir otro con la variable correspondiente ([sección 10](#10-cambiar-puertos-u-opciones)) |
 | `Tailscale ya publica algo en el puerto 443` | Funnel o Serve ya se usan para otra cosa | `FUNNEL_PUERTO=8443` |
-| El resumen dice «AÚN NO ESTÁ PUBLICADA» | Funnel o los certificados HTTPS no están permitidos en la red de Tailscale | Hacer el [paso 1](#4-paso-1-permitir-funnel-en-tailscale) y volver a correr el script (no borra datos) |
-| `fatal: detected dubious ownership` | El repositorio es de otro usuario | El script ya lo evita; si se hace `git pull` a mano: `git config --global --add safe.directory /opt/plataforma-uach` |
+| El resumen dice «AÚN NO ESTÁ PUBLICADA» | Funnel o los certificados HTTPS no están permitidos en la red de Tailscale | Hacer el [paso 1](#4-paso-1-permitir-funnel-en-tailscale) (el enlace de la forma fácil) y volver a correr el script (no borra datos) |
+| `Funnel is not enabled on your tailnet` con un enlace | Funnel no está permitido | Abrir el enlace con la cuenta administradora de Tailscale y pulsar **Enable** |
+| `fatal: detected dubious ownership` / «posesión dudosa» | Se corrió git sin `sudo` en una carpeta de root | Usar `sudo git ...`; el script ya lo evita |
 | `Not possible to fast-forward` | Se editaron archivos del repositorio en el servidor | `git status`, y descartar esos cambios con `git checkout -- <archivo>` (nunca borrar `.env` ni `storage/`) |
 | La compilación se corta con `Killed` o `exit code 137` | Falta memoria | Revisar `free -h`, agregar o ampliar swap y repetir |
 | `docker compose ps` muestra el backend `unhealthy` o reiniciándose | Error al arrancar | `docker compose logs --tail=80 backend`. Si dice `JWT_SECRET` o `COOKIE_SECURE`, revisar `.env` |
 | La página carga pero el inicio de sesión falla siempre | La dirección con la que se entra no coincide con `CORS_ORIGINS` | Entrar exactamente por la dirección que imprimió el script |
 | «Demasiadas peticiones» al iniciar sesión | Límite de 5 intentos por minuto por persona | Esperar un minuto |
 | Desde el celular «no se puede acceder al sitio» | Funnel recién activado o no activo | `tailscale funnel status`; esperar unos minutos tras la primera publicación |
+| Desde una PC con Tailscale abre, pero no se sabe si funciona desde fuera | Con Tailscale el nombre apunta a la red privada | Probar con datos móviles o con la prueba por DNS público del [paso 4](#7-paso-4-comprobar) |
 | Error 502 de Nginx | El frontend o el backend aún arrancan | Esperar 30 s; si sigue, ver los registros |
 
 Para pedir ayuda, manda la salida de:
@@ -392,3 +456,61 @@ La swap creada con `--crear-swap` se queda. Para quitarla: `sudo swapoff /swapfi
 - Nginx (9443 y 9080) sí escucha en todas las interfaces del servidor. Si no se quiere que se alcance por la red local o por Tailscale sin pasar por Funnel, se puede bloquear con el firewall dejando solo `127.0.0.1`.
 - La contraseña de `ADMIN` debe cambiarse desde la plataforma (Perfil › «Cambiar contraseña», o directamente en `/cambiar-contrasena`) después de entrar por primera vez.
 - Cada inicio de sesión tiene un límite de 5 intentos por minuto por visitante, y las sesiones expiran solas.
+- La cuenta del servidor con la que se entra por SSH debe tener una contraseña fuerte (`passwd`): `sudo` la pide. Lo más cómodo y seguro es entrar con llave SSH.
+- Funnel publica **solo** la plataforma (el puerto 9443 a través del 443 público). SSH, el MySQL y el Adminer que ya tenía el servidor no quedan en internet.
+
+---
+
+## 14. Registro de la instalación del 2026-12-01
+
+Cómo se subió la plataforma al servidor `sistemas`, en orden. No incluye contraseñas ni datos de acceso.
+
+### Servidor
+
+| | |
+| --- | --- |
+| Sistema | Debian 13 (trixie), 4 CPU |
+| Memoria | 6.7 GB de RAM y 6.9 GB de swap (no hubo que crearla) |
+| Disco | 208 GB libres |
+| Ya tenía | Docker con Compose, git, curl, Tailscale; un MySQL propio (3306) y Adminer (8080), que no se tocaron |
+| Puertos usados por la plataforma | 9443 y 9080 (Nginx), 3307 y 6380 (MySQL y Redis, solo locales): estaban libres |
+
+### Pasos
+
+1. **Código listo en GitHub** (`master`), con el script y esta guía. El script se probó antes de punta a punta en un Debian 12 desechable.
+2. **Acceso por SSH** a través de Tailscale. Se creó una llave en la computadora de desarrollo y se agregó al servidor, para no escribir la contraseña en cada conexión:
+
+   ```powershell
+   ssh-keygen -t ed25519                     # en la computadora de desarrollo
+   type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh <usuario>@<servidor> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"
+   ```
+
+3. **Revisión del servidor** sin cambiar nada: sistema, memoria, swap, disco, herramientas, contenedores, puertos y estado de Tailscale (comandos de la [sección 3](#3-requisitos)).
+4. **Instalación:**
+
+   ```bash
+   sudo git clone -b master https://github.com/Oscar-X11/plataformaUach.git /opt/plataforma-uach
+   cd /opt/plataforma-uach && sudo bash scripts/instalar-servidor.sh
+   ```
+
+   Compiló, aplicó las migraciones, cargó el catálogo y creó `ADMIN`. Como Funnel aún no estaba permitido, terminó con «AÚN NO ESTÁ PUBLICADA». Se comprobó por la red de Tailscale (`https://<IP de Tailscale>:9443`): los 5 contenedores sanos y el inicio de sesión de `ADMIN`.
+5. **HTTPS en Tailscale:** la cuenta administradora activó MagicDNS y «Enable HTTPS» en la consola (DNS).
+6. **Funnel:** `tailscale funnel` dio el enlace para habilitarlo, y la cuenta administradora lo abrió y pulsó **Enable** ([paso 1, forma fácil](#42-permitir-funnel)).
+7. **Publicación:** se volvió a correr el instalador. Conservó `.env` y los datos, recompiló y publicó: «Funnel started and running in the background».
+8. **Prueba desde fuera de Tailscale** (DNS público, [paso 4](#7-paso-4-comprobar)): páginas con HTTP 200, certificado válido y la API respondiendo.
+
+### Lo que salió en el camino
+
+| Qué pasó | Cómo se resolvió |
+| --- | --- |
+| El seed fallaba dentro de Docker (faltaba `tsconfig.json` en la imagen) | Se corrigió el `Dockerfile` antes de instalar (se detectó en la prueba en el Debian desechable) |
+| La rama por omisión en GitHub es `main`, con solo el commit inicial | Se clona con `-b master` |
+| `git log` sin `sudo` en `/opt/plataforma-uach` dio «posesión dudosa» | Usar `sudo` para git en esa carpeta |
+| Sin Funnel permitido, `tailscale funnel` se queda esperando | El script ahora revisa antes y, si falta, instala y avisa |
+
+### Pendientes
+
+- Cambiar la contraseña de `ADMIN` desde la plataforma y la de la cuenta del servidor (`passwd`).
+- Probar desde un celular con datos móviles.
+- Importar alumnos y docentes de prueba: la base del servidor empieza solo con `ADMIN`.
+- Respaldos automáticos ([sección 9](#9-operación-diaria)), cuando deje de ser demostración.
