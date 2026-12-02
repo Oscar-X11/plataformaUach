@@ -128,7 +128,7 @@ Funnel publica un servicio del servidor en internet con un certificado HTTPS vá
 
 Si prefieres limitarlo a un solo servidor, en `target` puedes usar una etiqueta del nodo (por ejemplo `"tag:servidor"`) en lugar de `autogroup:member`.
 
-> Si te saltas este paso, el script lo detecta: al publicar, Tailscale muestra un enlace para habilitar Funnel. Ábrelo con la cuenta administradora y el script continúa solo.
+> Si te saltas este paso, el script instala la plataforma de todos modos y al final avisa «AÚN NO ESTÁ PUBLICADA». Haz este paso y vuelve a correr el script para publicarla; no borra datos.
 
 ---
 
@@ -330,7 +330,7 @@ La dirección queda como `https://<servidor>.ts.net:8443`. Si `.env` ya existía
 | `menos de 6 GB de RAM y no tiene swap` | Protección para no tumbar otros servicios al compilar | Agregar `--crear-swap` o crear la swap a mano |
 | `El puerto XXXX ya está en uso` | Otro servicio ocupa ese puerto | Elegir otro con la variable correspondiente ([sección 10](#10-cambiar-puertos-u-opciones)) |
 | `Tailscale ya publica algo en el puerto 443` | Funnel o Serve ya se usan para otra cosa | `FUNNEL_PUERTO=8443` |
-| Aparece un enlace `login.tailscale.com/f/funnel?...` y el script espera | Funnel no está permitido en la red | Abrir el enlace con la cuenta administradora ([paso 1](#4-paso-1-permitir-funnel-en-tailscale)) |
+| El resumen dice «AÚN NO ESTÁ PUBLICADA» | Funnel o los certificados HTTPS no están permitidos en la red de Tailscale | Hacer el [paso 1](#4-paso-1-permitir-funnel-en-tailscale) y volver a correr el script (no borra datos) |
 | `fatal: detected dubious ownership` | El repositorio es de otro usuario | El script ya lo evita; si se hace `git pull` a mano: `git config --global --add safe.directory /opt/plataforma-uach` |
 | `Not possible to fast-forward` | Se editaron archivos del repositorio en el servidor | `git status`, y descartar esos cambios con `git checkout -- <archivo>` (nunca borrar `.env` ni `storage/`) |
 | La compilación se corta con `Killed` o `exit code 137` | Falta memoria | Revisar `free -h`, agregar o ampliar swap y repetir |

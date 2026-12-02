@@ -197,9 +197,17 @@ if [ "$USAR_FUNNEL" -eq 1 ]; then
     falla "Tailscale ya publica algo en el puerto ${FUNNEL_PUERTO}. Usa otro con FUNNEL_PUERTO=8443 o FUNNEL_PUERTO=10000
 (y borra .env para que CORS_ORIGINS tome la dirección nueva)."
   fi
-  echo "Si Funnel no está habilitado en la red de Tailscale, aparecerá un enlace para habilitarlo:"
-  echo "ábrelo con la cuenta administradora de Tailscale y el script continuará solo."
-  tailscale funnel --bg --https="${FUNNEL_PUERTO}" "https+insecure://localhost:${NGINX_HTTPS_PORT}"
+  # Funnel necesita certificados HTTPS y el permiso «funnel» en la red de Tailscale.
+  # Sin ellos, `tailscale funnel` se queda esperando: mejor terminar y avisar.
+  estado_ts=$(tailscale status --json --peers=false 2>/dev/null || true)
+  if printf '%s' "$estado_ts" | grep -q '"CertDomains"' && printf '%s' "$estado_ts" | grep -q 'cap/funnel'; then
+    tailscale funnel --bg --https="${FUNNEL_PUERTO}" "https+insecure://localhost:${NGINX_HTTPS_PORT}"
+    FUNNEL_LISTO=1
+  else
+    FUNNEL_LISTO=0
+    echo "Funnel todavía no está permitido en la red de Tailscale: la plataforma queda instalada,"
+    echo "pero aún no se publica en internet (ver el resumen al final)."
+  fi
 fi
 
 # ── 9. Resumen ──────────────────────────────────────────────
@@ -225,6 +233,16 @@ else
 fi
 echo
 echo " Dirección:       ${ORIGEN}"
+if [ "$USAR_FUNNEL" -eq 1 ] && [ "${FUNNEL_LISTO:-0}" -eq 0 ]; then
+  echo
+  echo " AÚN NO ESTÁ PUBLICADA. La cuenta administradora de Tailscale debe:"
+  echo "   1. En https://login.tailscale.com/admin/dns activar MagicDNS y «Enable HTTPS»."
+  echo "   2. En Access controls agregar:"
+  echo '      "nodeAttrs": [{"target": ["autogroup:member"], "attr": ["funnel"]}]'
+  echo "   3. Volver a correr este script (no borra datos)."
+  echo " Mientras tanto, desde la red de Tailscale: https://$(tailscale ip -4 2>/dev/null | head -1):${NGINX_HTTPS_PORT}"
+  echo " (con advertencia de certificado)."
+fi
 if [ "$SEED_NUEVO" -eq 1 ]; then
   echo " Administrador:   ADMIN"
   echo " Contraseña:      $(sed -n 's/^SEED_ADMIN_PASSWORD=//p' .env)"
