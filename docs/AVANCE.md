@@ -221,6 +221,7 @@ Revisado el 2026-12-01. Orden sugerido: primero lo que impide usarla con persona
 - ⬜ Optimizar Reportes con muchas clases: el riesgo se calcula clase por clase (`ProgressService.studentRows`); agregarlo en SQL si la página se vuelve lenta.
 - ⬜ Revisar las rúbricas creadas antes del 2026-11-25: si alguna tiene niveles con el mismo puntaje, habrá que corregirla al editarla.
 - ✅ Borrar el componente `ModulePending` (2026-12-01).
+- ⬜ Corregir el **centro de ayuda** (`frontend/src/app/(info)/ayuda/page.tsx`): dice que una entrega admite «hasta 5» archivos, pero admite hasta 10 en total, adjuntados de 5 en 5 (`MAX_FILES_PER_SUBMISSION = 10` en `submissions.service.ts`; el interceptor de `classwork.controller.ts` acepta 5 por subida). El manual del alumno ya está corregido (2026-12-02).
 - ⬜ Agregar a `npm run dev:demo` (backend simulado) los cuestionarios y lo de las fases 3 y 4, si se quiere seguir usando para demostraciones.
 
 ### 4. Funciones opcionales (solo si se necesitan)
