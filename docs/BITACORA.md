@@ -16,6 +16,7 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
   - 48 capturas de la plataforma en el servidor (PC y celular), en la subcarpeta `capturas`.
   - Documentos de Word: documento del proyecto (10 páginas) y manuales del alumno (16), del docente (14) y de administración (12), con índice, capturas y pasos numerados.
 - **Documento del proyecto ampliado** a 27 páginas y 13 secciones: cifras del proyecto, objetivos, alcance y decisiones, matriz de permisos por rol, funciones detalladas, reglas de cálculo con ejemplo, seguridad y auditoría, arquitectura (dos diagramas, patrones de diseño, módulos y pantallas), modelo de datos (26 tablas), infraestructura y respaldos, pruebas, forma de trabajo, cronología y documentación entregada.
+- **Cuenta de demostración `9990001` (Valeria Hernández López) borrada** del servidor por el administrador, con `DELETE` directo en MySQL (la plataforma no tiene función para borrar cuentas). Se borraron en cascada su inscripción, entregas, intento de cuestionario y notificaciones; en la bitácora de actividad sus registros quedan sin usuario. Comprobado: `9990001` ya no entra (401) y `9990002` sí. Sus archivos de entrega siguen en `storage/` sin uso. Las capturas ya tomadas no cambian; las notas de la diapositiva 13 ahora dicen `9990002` a `9990004`.
 - **Manual del alumno corregido:** una entrega admite hasta 10 archivos en total, adjuntados de 5 en 5 (`MAX_FILES_PER_SUBMISSION = 10`; el interceptor acepta 5 por subida). Antes decía «hasta 5». El centro de ayuda (`frontend/src/app/(info)/ayuda/page.tsx`) todavía dice «hasta 5»: por ahora no se cambia y quedó anotado en `AVANCE.md` › Lo que falta.
 - **Datos de demostración en el servidor** (`sistemas.tailee641f.ts.net`), todos ficticios: docente `DEMO-DOC01` (Laura Gómez Ruiz) y alumnos `9990001` a `9990004` (Lic. en Administración de Empresas), todos con la misma contraseña (anotada en las notas de la presentación, fuera del repositorio, que es público); clase «Metodología de la Investigación» (3.er cuatrimestre, `2026-C3`) con avisos, material, dos tareas (una con rúbrica), un cuestionario, entregas y calificaciones.
 
@@ -26,7 +27,7 @@ Registro diario de lo que se hizo en el proyecto, las decisiones tomadas y lo qu
 
 ### Importante
 - Las capturas de Usuarios se tomaron filtrando las cuentas de demostración o recortadas: la lista completa muestra nombres y matrículas reales y no debe ir en material de presentación.
-- Los datos de demostración siguen en el servidor: hay que borrarlos (clase y cuentas `DEMO-DOC01` y `999000x`) antes de usar la plataforma con personas reales.
+- Los datos de demostración siguen en el servidor: hay que borrarlos (clase y cuentas `DEMO-DOC01` y `9990002` a `9990004`; `9990001` ya se borró) antes de usar la plataforma con personas reales.
 - El manual de administración no menciona la contraseña de demostración: dice que la ventana de importación indica la contraseña inicial, así sigue siendo cierto cuando se vuelva a la aleatoria.
 
 ---
